@@ -5,8 +5,8 @@ description: >-
   components from davidpham87/cljs-components. Enforces 4-layer separation
   of headless behavior (.cljc), isolated Re-frame state, style-as-data open
   skins (:unstyled, :semantic-css, :tailwind-md3), draft/IME-safe text
-  inputs, browser unit tests (:browser-test + Playwright), and Sketchbook
-  navigation.
+  inputs, browser unit tests (:browser-test + Playwright), and Storybook
+  (`@storybook/react-vite` via shadow-cljs `:esm`).
 ---
 # cljs-components
 
@@ -19,7 +19,7 @@ decomplected design principles.
 - Implementing, refactoring, or auditing components in `cljs-components`.
 - Building accessible, IME-safe text inputs, textareas, or code inputs.
 - Creating custom visual skins without modifying component behavior.
-- Writing `.cljc` PBT tests, `:browser-test` specs, or Sketchbook demos.
+- Writing `.cljc` PBT tests, `:browser-test` specs, or Storybook stories.
 
 ## 1. Adding to a Future Project
 
@@ -104,13 +104,12 @@ Before finishing any component change:
 2. **Simplicity Score**: Verify `>= 80/100` across state/time, data/code,
    I/O vs pure logic, mechanism vs policy, and module decoupling.
 3. **Pure PBT**: Run `clojure.test.check` + `malli.generator` specs on
-   `.cljc` transitions and skin resolvers (`clojure -X:test`).
-4. **Browser Unit Tests**: Run `:browser-test` in headless Playwright
-   Chromium covering caret retention, IME composition, focus, ARIA, and
-   all 3 built-in skins.
-5. **Sketchbook**: Add or update a pure-data sketch entry under
-   `dev/cljs_components/sketchbook/` covering idle, focus, error, and
-   disabled states.
+   `.cljc` transitions and skin resolvers (`npm run test:cljc`).
+4. **Browser Unit Tests**: Run `npm run test:browser` in headless
+   Playwright Chromium covering caret, IME, focus, ARIA, and skins.
+5. **Storybook**: Export the component via `storybook/bridge.cljs`, add a
+   CSF3 story under `stories/`, and verify `npm run storybook:build` plus
+   `node scripts/verify-storybook.mjs`.
 
 ## Key Repo Paths
 
@@ -119,5 +118,5 @@ Before finishing any component change:
 - `docs/design/01-architecture-behavior-style.md` — 4-layer contract.
 - `docs/design/02-text-input-design.md` — Flagship text input spec.
 - `docs/design/03-component-inventory-and-roadmap.md` — Wave roadmap.
-- `docs/design/04-testing-sketchbook-and-packaging.md` — Tests & packaging.
+- `docs/design/04-testing-sketchbook-and-packaging.md` — Tests & Storybook.
 - `AGENTS.md` — Repo-level instructions for coding agents.

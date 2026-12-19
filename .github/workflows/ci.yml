@@ -20,25 +20,19 @@ jobs:
       uses: DeLaGuardo/setup-clojure@12.5
       with:
         cli: 'latest'
-    - name: Cache deps.edn, .shadow-cljs and node modules
-      uses: actions/cache@v3
+    - name: Cache Clojure deps
+      uses: actions/cache@v4
       with:
         path: |
-          .shadow-cljs
           ~/.m2/repository
           ~/.gitlibs
           ~/.deps.clj
           .cpcache
-          node_modules
-          resources
-        key: ${{ runner.os }}-shadow-cljs-${{ hashFiles('deps.edn', 'package.json')}}
-        restore-keys: |
-          ${{ runner.os }}-shadow-cljs-
-    - name: Run tests
+        key: ${{ runner.os }}-clj-${{ hashFiles('deps.edn') }}
+    - name: Run cljc PBT tests
       run: clojure -X:test
 
-
-  shadow-cljs-compile:
+  browser-and-storybook:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
@@ -54,21 +48,21 @@ jobs:
     - name: Install Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '20'
-    - name: Cache deps.edn, .shadow-cljs and node modules
-      uses: actions/cache@v3
+        node-version: '22'
+    - name: Cache deps and browsers
+      uses: actions/cache@v4
       with:
         path: |
           .shadow-cljs
           ~/.m2/repository
-          ~/.gitlibs
-          ~/.deps.clj
-          .cpcache
+          ~/.cache/ms-playwright
           node_modules
-        key: ${{ runner.os }}-shadow-cljs-${{ hashFiles('deps.edn', 'package.json')}}
-        restore-keys: |
-          ${{ runner.os }}-shadow-cljs-
+        key: ${{ runner.os }}-ui-${{ hashFiles('deps.edn', 'package.json') }}
     - name: Install npm dependencies
       run: npm install
-    - name: Compile shadow-cljs app
-      run: clojure -M:shadow-cljs compile app
+    - name: Install Playwright Chromium
+      run: npx playwright install chromium
+    - name: Run browser unit tests
+      run: npm run test:browser
+    - name: Build and verify Storybook
+      run: npm run storybook:build && node scripts/verify-storybook.mjs

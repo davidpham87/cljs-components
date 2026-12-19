@@ -29,7 +29,7 @@ state management, and visual styling.
 | Phase | Deliverable | Status |
 | :--- | :--- | :--- |
 | Phase 1 | Design, constraints, audit, `AGENTS.md`, skill | Complete |
-| Wave 0 | Clean `deps.edn`, `:browser-test`, Sketchbook shell | Pending |
+| Wave 0 | `deps.edn`, theme, skins, tests, Storybook | Complete |
 | Wave 1 | Text input family (`text-input`, `field`, `code`) | Pending |
 | Wave 2 | Core form, action, and display primitives | Pending |
 | Wave 3 | Layout, tabs, navigation, and modal dialog primitives | Pending |

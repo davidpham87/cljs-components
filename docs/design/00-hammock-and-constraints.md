@@ -86,20 +86,19 @@ established the following baseline:
    slices, style-as-data open skins (`defmulti`), and thin Reagent adapters.
    Works with Tailwind v4, plain CSS, or completely unstyled hosts.
 
-### 3.2 Component Explorer ("Sketchbook")
+### 3.2 Component Explorer (Storybook)
 
-1. **Storybook.js**:
-   *Rejected*: Heavy JS toolchain, fragile CLJS interop, and violates the
-   minimal-infra principle in `dot-gemini`.
-2. **`no.cjohansen/portfolio`**:
-   Strong ClojureScript Storybook alternative with iframe isolation and
-   REPL integration. *Deferred*: Potential React 19 / Reagent 2.0 friction
-   and extra external dependency. Keeping sketch specs as pure EDN maps
-   leaves a future Portfolio adapter trivial.
-3. **Self-hosted Reagent + Re-frame Sketchbook (CHOSEN)**:
-   Zero extra dependencies, native React 19 + Reagent 2.0, dogfoods our own
-   `sidebar`, `tabs`, `controls`, `text-field`, and `code-input`, and
-   compiles to a static site.
+1. **Storybook 11 (`@storybook/react-vite` + shadow-cljs `:esm`) (CHOSEN)**:
+   Per project decision, use the industry standard for React components.
+   Shadow-cljs compiles Reagent components to ESM (`target/storybook-cljs/`),
+   bridged via `reagent.core/reactify-component` so CSF3 stories, controls,
+   and toolbar decorators (`skin` + `theme`) work natively with React 19.
+2. **Self-hosted Reagent Sketchbook**:
+   *Superseded*: Less extra tooling, but loses standard React CSF3 ecosystem,
+   addon compatibility, and familiar Storybook UX for collaborators.
+3. **`no.cjohansen/portfolio`**:
+   Strong ClojureScript alternative for REPL-first iframe scenes. Can still
+   consume the same pure components later if needed.
 
 ### 3.3 Browser Unit Testing
 

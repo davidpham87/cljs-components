@@ -34,75 +34,42 @@ and ships cleanly to downstream ClojureScript projects.
 - Developers can also open the `:browser-test` dev HTTP port directly in a
   browser for interactive debugging and live hot-reload.
 
-## 2. Self-Hosted Sketchbook Explorer
+## 2. Storybook Explorer (`@storybook/react-vite`)
 
-Sketchbook lives under `dev/cljs_components/sketchbook/` and compiles via a
-dedicated `:sketchbook` shadow-cljs build. Because `dev/` is NOT in root
-`:paths`, consuming apps pay zero bundle cost.
+Storybook is the industry-standard explorer for React components. We wire
+Reagent 2 components into Storybook 11 through a minimal `shadow-cljs`
+`:target :esm` build (`target/storybook-cljs/stories.js`), keeping `dev/`
+and `stories/` out of library `:paths` so consumers pay zero bundle cost.
 
-### 2.1 Sketch Spec as Pure Data
+### 2.1 Bridge Architecture
 
-Every component registers one or more sketches as plain EDN maps:
+- `dev/cljs_components/storybook/bridge.cljs`:
+  `reagent->react` wraps Reagent fns via `r/reactify-component` and
+  converts string props (`skin`, `theme`) to keywords. Exports
+  `apply-theme!` for Storybook's global toolbar decorator.
+- `dev/cljs_components/storybook/wave0.cljs`:
+  Exports `ThemeShowcase` and `SkinShowcase` comparing `:tailwind-md3`,
+  `:semantic-css`, and `:unstyled` side by side.
+- `.storybook/main.js` & `.storybook/preview.jsx`:
+  Imports `public/css/app.css` and exposes toolbar switchers for `skin`
+  and `theme` (defaulting to `:system`).
+- `stories/*.stories.jsx`:
+  Standard CSF3 stories with `argTypes` controls.
 
-```clojure
-{:sketch/id            :text-input/email-validation
- :sketch/category      "Inputs"
- :sketch/title         "Email Field (Blur Validation)"
- :sketch/doc           "Draft-safe input with ARIA error announcements."
- :sketch/component     text-field-demo
- :sketch/initial-state {:input/id "demo-email"
-                        :input/value ""
-                        :input/commit-on #{:blur :enter}
-                        :input/validate-on :blur}
- :sketch/controls      [{:control/key :input/disabled?
-                         :control/type :toggle
-                         :control/label "Disabled"}
-                        {:control/key :input/placeholder
-                         :control/type :text
-                         :control/label "Placeholder"}]
- :sketch/variants      [:idle :focused :error :disabled]}
-```
+### 2.2 Commands
 
-Because sketches are pure data maps, exporting or adapting them to
-`no.cjohansen/portfolio` later requires only a thin adapter.
-
-### 2.2 Sketchbook UI Wireframe (<= 80 Chars Wide)
-
-```
-+----------------------------------------------------------------------------+
-| Sketchbook | Skin:[MD3 v] Theme:[Dark v] Viewport:[Desk|Tab|Mob] [Reset]   |
-+-------------------+--------------------------------+-----------------------+
-| Filter: [_______] | Inputs > Email Field           | Controls & Inspector  |
-|-------------------|--------------------------------|-----------------------|
-| Inputs            | Live Stage (skin:tailwind-md3) | [Props] [EDN] [ARIA]  |
-| > Text Input      | +----------------------------+ |-----------------------|
-| * Text Field      | | Email address *            | | [x] Disabled          |
-|   Textarea        | | [@|ada@lovelace.org  |x]   | | Placeholder:          |
-|   Code Input      | | Used for local export.     | | [you@example.com___]  |
-| Actions           | +----------------------------+ |-----------------------|
-|   Button          | Variants:                      | {:input/draft "ada.." |
-|   Badge           |  [Idle] [Error] [Disabled]     |  :input/valid? true   |
-| Layout & Nav      |                                |  :input/dirty? false} |
-|   Tabs / Sidebar  |                                |                       |
-+-------------------+--------------------------------+-----------------------+
-```
-
-### 2.3 Sketchbook Capabilities
-
-- **Category sidebar + live search**: Instant keyboard-navigable lookup.
-- **Skin switcher**: Toggle `:unstyled`, `:semantic-css`, `:tailwind-md3`.
-- **Theme switcher**: Toggle all 12 Portal palettes plus `:system`.
-- **Viewport presets**: Desktop (`100%`), Tablet (`768px`), Mobile (`375px`).
-- **Variant gallery**: Render key states side by side for visual audits.
-- **Data-driven prop knobs**: Driven by `controls-panel` (dogfooding W4).
-- **Bounded EDN & ARIA inspector**: Shows live state map and emitted attrs.
+- `npm run storybook`: compiles CSS + CLJS ESM, starts Storybook on `:6006`.
+- `npm run storybook:build`: writes static site to `target/storybook-static`.
+- `node scripts/verify-storybook.mjs`: Playwright smoke test asserting zero
+  console/page errors and rendered `[data-slot="root"]` nodes.
 
 ## 3. Library Packaging & Reuse Contract
 
-### 3.1 Target `deps.edn` Layout (Wave 0 Cleanup)
+### 3.1 `deps.edn` Layout (Completed in Wave 0)
 
-Move unused backend template deps (`http-kit`, `org.babashka/json`,
-`djblue/portal`, `honeysql`, `camel-snake-kebab`) out of root `:deps`.
+Unused backend template deps (`http-kit`, `org.babashka/json`,
+`djblue/portal`, `honeysql`, `camel-snake-kebab`) were removed from root
+`:deps`.
 
 ```clojure
 {:paths ["src" "resources"]
@@ -115,11 +82,12 @@ Move unused backend template deps (`http-kit`, `org.babashka/json`,
                 re-frame/re-frame {:mvn/version "1.4.7"}}}
   :dev
   {:extra-paths ["dev"]}
-  :sketchbook
+  :storybook
   {:extra-paths ["dev"]}
   :test
   {:extra-paths ["test"]
    :extra-deps  {org.clojure/test.check {:mvn/version "1.1.1"}
+                 day8.re-frame/test     {:mvn/version "0.1.5"}
                  io.github.cognitect-labs/test-runner
                  {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
    :exec-fn     cognitect.test-runner.api/test}
@@ -128,8 +96,8 @@ Move unused backend template deps (`http-kit`, `org.babashka/json`,
    :main-opts  ["-m" "shadow.cljs.devtools.cli"]}}}
 ```
 
-*Why keep `reagent` / `re-frame` in `:cljs` or peer deps?* Consumers control
-their exact React/Reagent/Re-frame versions while pure `.cljc` headless
+*Why keep `reagent` / `re-frame` in `:cljs`?* Consumers control their
+exact React/Reagent/Re-frame versions while pure `.cljc` headless
 namespaces remain usable from JVM Clojure and Babashka without JS deps.
 
 ### 3.2 Consuming `cljs-components` in Future Projects
@@ -150,10 +118,10 @@ namespaces remain usable from JVM Clojure and Babashka without JS deps.
    for `[:my-app :text-field]` without modifying library code.
 4. **Pick Controlled or Re-frame mode** per component instance.
 
-### 3.3 Target CI Workflow (`.github/workflows/ci.yml`)
+### 3.3 CI Workflow (`.github/workflows/ci.yml`)
 
-Future CI waves will run:
-1. Code limits check (`check_code_limits.py`) + `cljfmt` / `clj-kondo`.
-2. JVM `.cljc` unit + PBT tests (`clojure -X:test`).
-3. Shadow-cljs `:browser-test` compile + headless Playwright Chromium run.
-4. Shadow-cljs `:sketchbook` release compile check.
+CI runs:
+1. JVM `.cljc` unit + PBT tests (`clojure -X:test`).
+2. Tailwind CSS build (`npm run css:build`).
+3. Shadow-cljs `:browser-test` + headless Playwright Chromium runner.
+4. Shadow-cljs `:storybook` + `storybook build` + smoke verifier.

@@ -63,9 +63,10 @@ All text input components (`text-input`, `text-field`, `textarea`,
   Shadow-cljs `:browser-test` + Playwright headless Chromium.
 - **Selective Execution**: Run targeted namespaces/vars during iteration;
   run the full suite before finishing a wave.
-- **Sketchbook Requirement**: Every extracted component MUST ship with at
-  least one pure-data entry in `dev/cljs_components/sketchbook/` showing
-  key states across `:unstyled`, `:semantic-css`, and `:tailwind-md3`.
+- **Storybook Requirement**: Every extracted component MUST ship with an
+  ESM export in `dev/cljs_components/storybook/` and a CSF3 story under
+  `stories/` showing key states across `:unstyled`, `:semantic-css`, and
+  `:tailwind-md3`.
 
 ## 5. Git & Reference Hygiene
 
