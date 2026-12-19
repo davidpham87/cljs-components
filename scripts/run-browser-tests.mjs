@@ -128,7 +128,8 @@ async function run() {
       () => {
         const txt = document.body.innerText || "";
         return (
-          /\d+\s+tests?\s*·\s*\d+\s+passed/i.test(txt) ||
+          (/last run\s+\d+/i.test(txt) &&
+            /\d+\s+tests?\s*·\s*\d+\s+passed/i.test(txt)) ||
           /Ran\s+\d+\s+tests?/i.test(txt)
         );
       },

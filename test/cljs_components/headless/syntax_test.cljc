@@ -1,0 +1,31 @@
+(ns cljs-components.headless.syntax-test
+  "Unit and lossless round-trip PBT tests for headless syntax tokenizer."
+  (:require [cljs-components.headless.syntax :as syntax]
+            [clojure.test :refer [deftest is testing]]
+            [clojure.test.check.clojure-test :refer [defspec]]
+            [clojure.test.check.generators :as gen]
+            [clojure.test.check.properties :as prop]))
+
+(deftest tokenize-edn-recognizes-kinds-test
+  (testing "classifies keywords, strings, numbers, comments, brackets"
+    (let [tokens (syntax/tokenize :edn "{:a \"hi\" 42} ; note")
+          types (set (map :tok/type tokens))]
+      (is (syntax/valid-tokens? tokens))
+      (is (contains? types :keyword))
+      (is (contains? types :string))
+      (is (contains? types :number))
+      (is (contains? types :comment))
+      (is (contains? types :bracket)))))
+
+(deftest line-count-baseline-test
+  (testing "line-count returns at least 1 and counts trailing newlines"
+    (is (= 1 (syntax/line-count "")))
+    (is (= 1 (syntax/line-count "abc")))
+    (is (= 3 (syntax/line-count "a\nb\n")))))
+
+(defspec tokenize-lossless-round-trip 50
+  (prop/for-all [fmt (gen/elements [:edn :json :plain])
+                 src gen/string-ascii]
+    (let [tokens (syntax/tokenize fmt src)]
+      (and (syntax/valid-tokens? tokens)
+           (= src (apply str (map :tok/text tokens)))))))
