@@ -1,13 +1,30 @@
 {
-  "name": "clojure-base-template",
-  "version": "0.0.1",
-  "description": "Template for clojure projects",
+  "name": "cljs-components",
+  "version": "0.1.0",
+  "description": "Reusable Reagent and Re-frame UI components",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "css:build": "tailwindcss -i public/css/input.css -o public/css/app.css",
+    "test:cljc": "clojure -X:test",
+    "test:browser": "npm run css:build && shadow-cljs compile browser-test && node scripts/run-browser-tests.mjs",
+    "storybook:cljs": "npm run css:build && shadow-cljs compile storybook",
+    "storybook": "npm run storybook:cljs && storybook dev -p 6006",
+    "storybook:build": "npm run storybook:cljs && storybook build -o target/storybook-static"
+  },
   "dependencies": {
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "create-react-class": "^15.7.0"
   },
   "devDependencies": {
-    "shadow-cljs": "^3.3.2"
+    "@storybook/react-vite": "^11.0.7",
+    "@tailwindcss/cli": "^4.3.5",
+    "@vitejs/plugin-react": "^5.0.0",
+    "playwright": "^1.66.1",
+    "shadow-cljs": "^3.6.0",
+    "storybook": "^11.0.7",
+    "tailwindcss": "^4.3.5",
+    "vite": "^7.3.0"
   }
 }

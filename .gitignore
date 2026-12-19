@@ -14,3 +14,8 @@ pom.xml.asc
 .cpcache/
 .clj-kondo/
 .lsp/
+node_modules/
+.shadow-cljs/
+public/css/app.css
+storybook-static/
+target/

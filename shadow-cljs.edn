@@ -1,6 +1,19 @@
-{:deps {:aliases [:cljs]}
+{:deps {:aliases [:cljs :dev :test :shadow-cljs]}
+ :dev-http {8021 "target/browser-test"}
  :builds
- {:app {:target :browser
-        :output-dir "public/js"
-        :asset-path "/js"
-        :modules {:main {:entries [example.core]}}}}}
+ {:browser-test
+  {:target :browser-test
+   :test-dir "target/browser-test"
+   :ns-regexp "^cljs-components\\..*-test$"
+   :devtools {:http-root "target/browser-test" :http-port 8021}}
+  :storybook
+  {:target :esm
+   :output-dir "target/storybook-cljs"
+   :runtime :browser
+   :js-options {:js-provider :import}
+   :modules
+   {:stories
+    {:exports
+     {ThemeShowcase cljs-components.storybook.wave0/ThemeShowcase
+      SkinShowcase  cljs-components.storybook.wave0/SkinShowcase
+      applyTheme    cljs-components.storybook.bridge/apply-theme!}}}}}}
