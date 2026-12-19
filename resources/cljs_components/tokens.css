@@ -1,0 +1,164 @@
+:root {
+  color-scheme: light dark;
+  --cc-bg-page-light: #f8fafc;
+  --cc-bg-page-dark: #2e3440;
+  --cc-surface-light: #ffffff;
+  --cc-surface-dark: #272c36;
+  --cc-surface-high-light: #eef2ff;
+  --cc-surface-high-dark: #343b49;
+  --cc-text-primary-light: #0f172a;
+  --cc-text-primary-dark: #d8dee9;
+  --cc-text-secondary-light: #334155;
+  --cc-text-secondary-dark: #cbd5e1;
+  --cc-text-accent-light: #1e40af;
+  --cc-text-accent-dark: #ebcb8b;
+  --cc-primary-light: #2563eb;
+  --cc-primary-dark: #5e81ac;
+  --cc-on-primary-light: #f8fafc;
+  --cc-on-primary-dark: #0b0e14;
+  --cc-border-light: #718096;
+  --cc-border-dark: #4c566a;
+  --cc-border-subtle-light: #cbd5e1;
+  --cc-border-subtle-dark: #3b4252;
+  --cc-danger-light: #dc2626;
+  --cc-danger-dark: #bf616a;
+  --cc-focus-ring-light: #2563eb;
+  --cc-focus-ring-dark: #88c0d0;
+
+  --cc-bg-page: var(--cc-bg-page-light);
+  --cc-surface: var(--cc-surface-light);
+  --cc-surface-high: var(--cc-surface-high-light);
+  --cc-text-primary: var(--cc-text-primary-light);
+  --cc-text-secondary: var(--cc-text-secondary-light);
+  --cc-text-accent: var(--cc-text-accent-light);
+  --cc-primary: var(--cc-primary-light);
+  --cc-on-primary: var(--cc-on-primary-light);
+  --cc-border: var(--cc-border-light);
+  --cc-border-subtle: var(--cc-border-subtle-light);
+  --cc-danger: var(--cc-danger-light);
+  --cc-focus-ring: var(--cc-focus-ring-light);
+  --cc-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  @media (prefers-color-scheme: dark) {
+    --cc-bg-page: var(--cc-bg-page-dark);
+    --cc-surface: var(--cc-surface-dark);
+    --cc-surface-high: var(--cc-surface-high-dark);
+    --cc-text-primary: var(--cc-text-primary-dark);
+    --cc-text-secondary: var(--cc-text-secondary-dark);
+    --cc-text-accent: var(--cc-text-accent-dark);
+    --cc-primary: var(--cc-primary-dark);
+    --cc-on-primary: var(--cc-on-primary-dark);
+    --cc-border: var(--cc-border-dark);
+    --cc-border-subtle: var(--cc-border-subtle-dark);
+    --cc-danger: var(--cc-danger-dark);
+    --cc-focus-ring: var(--cc-focus-ring-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --cc-bg-page: light-dark(var(--cc-bg-page-light), var(--cc-bg-page-dark));
+    --cc-surface: light-dark(var(--cc-surface-light), var(--cc-surface-dark));
+    --cc-surface-high: light-dark(
+      var(--cc-surface-high-light),
+      var(--cc-surface-high-dark)
+    );
+    --cc-text-primary: light-dark(
+      var(--cc-text-primary-light),
+      var(--cc-text-primary-dark)
+    );
+    --cc-text-secondary: light-dark(
+      var(--cc-text-secondary-light),
+      var(--cc-text-secondary-dark)
+    );
+    --cc-text-accent: light-dark(
+      var(--cc-text-accent-light),
+      var(--cc-text-accent-dark)
+    );
+    --cc-primary: light-dark(var(--cc-primary-light), var(--cc-primary-dark));
+    --cc-on-primary: light-dark(
+      var(--cc-on-primary-light),
+      var(--cc-on-primary-dark)
+    );
+    --cc-border: light-dark(var(--cc-border-light), var(--cc-border-dark));
+    --cc-border-subtle: light-dark(
+      var(--cc-border-subtle-light),
+      var(--cc-border-subtle-dark)
+    );
+    --cc-danger: light-dark(var(--cc-danger-light), var(--cc-danger-dark));
+    --cc-focus-ring: light-dark(
+      var(--cc-focus-ring-light),
+      var(--cc-focus-ring-dark)
+    );
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--cc-primary);
+  scrollbar-color: var(--cc-border) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--cc-border);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+body {
+  background-color: var(--cc-bg-page);
+  color: var(--cc-text-primary);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--cc-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .cc-touch-target,
+  button,
+  [role="tab"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

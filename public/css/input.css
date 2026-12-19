@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@source "../../src";
+@source "../../dev";
+@source "../../stories";
+@import "../../resources/cljs_components/tokens.css";
+@import "../../resources/cljs_components/semantic.css";
