@@ -94,6 +94,9 @@ one pure `.cljc` state machine guaranteeing:
   :mod-enter}`), `:input/debounce-ms`, and `:input/validate-on`.
 - **ARIA linkage**: Deterministic IDs connecting `<label for>`, `<input>`,
   helper text, and `role="alert"` error messages via `:aria-describedby`.
+- **Wave 1 namespaces**: `cljs-components.headless.text-input`,
+  `cljs-components.headless.syntax`, `cljs-components.rf.text-input`,
+  `cljs-components.ui.text-input`, and `cljs-components.ui.code-input`.
 
 ## 5. Verification Checklist
 

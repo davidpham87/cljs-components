@@ -30,7 +30,7 @@ state management, and visual styling.
 | :--- | :--- | :--- |
 | Phase 1 | Design, constraints, audit, `AGENTS.md`, skill | Complete |
 | Wave 0 | `deps.edn`, theme, skins, tests, Storybook | Complete |
-| Wave 1 | Text input family (`text-input`, `field`, `code`) | Pending |
+| Wave 1 | Text input family (`text-input`, `field`, `code`) | Complete |
 | Wave 2 | Core form, action, and display primitives | Pending |
 | Wave 3 | Layout, tabs, navigation, and modal dialog primitives | Pending |
 | Wave 4 | Data-driven controls, inspector, and fullscreen overlay | Pending |

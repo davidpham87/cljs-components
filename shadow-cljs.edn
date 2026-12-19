@@ -14,6 +14,11 @@
    :modules
    {:stories
     {:exports
-     {ThemeShowcase cljs-components.storybook.wave0/ThemeShowcase
-      SkinShowcase  cljs-components.storybook.wave0/SkinShowcase
-      applyTheme    cljs-components.storybook.bridge/apply-theme!}}}}}}
+     {ThemeShowcase       cljs-components.storybook.wave0/ThemeShowcase
+      SkinShowcase        cljs-components.storybook.wave0/SkinShowcase
+      TextInputStory      cljs-components.storybook.wave1/TextInputStory
+      TextFieldStory      cljs-components.storybook.wave1/TextFieldStory
+      TextareaStory       cljs-components.storybook.wave1/TextareaStory
+      CodeInputStory      cljs-components.storybook.wave1/CodeInputStory
+      TextFieldSkinsStory cljs-components.storybook.wave1/TextFieldSkinsStory
+      applyTheme          cljs-components.storybook.bridge/apply-theme!}}}}}}
