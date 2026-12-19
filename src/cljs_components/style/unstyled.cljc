@@ -15,3 +15,43 @@
    :chip ""
    :label ""
    :value ""})
+
+(defmethod style/resolve-skin [:unstyled :text-input]
+  [_ _ _]
+  {:root ""})
+
+(defmethod style/resolve-skin [:unstyled :text-field]
+  [_ _ _]
+  {:root ""
+   :label ""
+   :required ""
+   :helper ""
+   :control ""
+   :prefix ""
+   :input ""
+   :clear-btn ""
+   :toggle-btn ""
+   :suffix ""
+   :footer ""
+   :error ""
+   :counter ""})
+
+(defmethod style/resolve-skin [:unstyled :textarea]
+  [_ _ _]
+  {:root ""})
+
+(defmethod style/resolve-skin [:unstyled :code-input]
+  [_ _ _]
+  {:root ""
+   :toolbar ""
+   :format-label ""
+   :actions ""
+   :action-btn ""
+   :editor-wrap ""
+   :gutter ""
+   :layer-wrap ""
+   :highlight ""
+   :input ""
+   :diagnostics ""
+   :diag-ok ""
+   :diag-item ""})

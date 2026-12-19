@@ -24,6 +24,18 @@
   --cc-danger-dark: #bf616a;
   --cc-focus-ring-light: #2563eb;
   --cc-focus-ring-dark: #88c0d0;
+  --cc-input-bg-light: #ffffff;
+  --cc-input-bg-dark: #232831;
+  --cc-error-bg-light: #fef2f2;
+  --cc-error-bg-dark: #3b2328;
+  --syntax-keyword: #1d4ed8;
+  --syntax-key: #1e40af;
+  --syntax-string: #b91c1c;
+  --syntax-number: #7c3aed;
+  --syntax-boolean: #2563eb;
+  --syntax-comment: #64748b;
+  --syntax-tag: #0f766e;
+  --syntax-bracket: #475569;
 
   --cc-bg-page: var(--cc-bg-page-light);
   --cc-surface: var(--cc-surface-light);
@@ -37,6 +49,9 @@
   --cc-border-subtle: var(--cc-border-subtle-light);
   --cc-danger: var(--cc-danger-light);
   --cc-focus-ring: var(--cc-focus-ring-light);
+  --cc-input-bg: var(--cc-input-bg-light);
+  --cc-error-bg: var(--cc-error-bg-light);
+  --cc-state-hover: color-mix(in oklab, var(--cc-text-primary) 8%, transparent);
   --cc-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   @media (prefers-color-scheme: dark) {
@@ -52,6 +67,8 @@
     --cc-border-subtle: var(--cc-border-subtle-dark);
     --cc-danger: var(--cc-danger-dark);
     --cc-focus-ring: var(--cc-focus-ring-dark);
+    --cc-input-bg: var(--cc-input-bg-dark);
+    --cc-error-bg: var(--cc-error-bg-dark);
   }
 
   @supports (color: light-dark(white, black)) {
@@ -87,6 +104,14 @@
     --cc-focus-ring: light-dark(
       var(--cc-focus-ring-light),
       var(--cc-focus-ring-dark)
+    );
+    --cc-input-bg: light-dark(
+      var(--cc-input-bg-light),
+      var(--cc-input-bg-dark)
+    );
+    --cc-error-bg: light-dark(
+      var(--cc-error-bg-light),
+      var(--cc-error-bg-dark)
     );
   }
 

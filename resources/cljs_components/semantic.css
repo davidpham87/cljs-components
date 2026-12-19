@@ -57,3 +57,226 @@
   font-size: 0.6875rem;
   color: var(--cc-text-secondary);
 }
+
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 100%;
+}
+
+.cc-field-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--cc-text-primary);
+}
+
+.cc-field-required {
+  margin-left: 0.25rem;
+  color: var(--cc-danger);
+}
+
+.cc-field-helper {
+  font-size: 0.75rem;
+  color: var(--cc-text-secondary);
+}
+
+.cc-field-control {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--cc-border);
+  background-color: var(--cc-input-bg);
+}
+
+.cc-field-control:focus-within {
+  outline: 2px solid var(--cc-focus-ring);
+  outline-offset: 1px;
+}
+
+.cc-control-invalid,
+.cc-input-invalid {
+  border-color: var(--cc-danger);
+}
+
+.cc-field-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cc-text-primary);
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.cc-field-affix {
+  font-size: 0.75rem;
+  color: var(--cc-text-secondary);
+  flex-shrink: 0;
+}
+
+.cc-field-action {
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--cc-text-secondary);
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.cc-input,
+.cc-textarea {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--cc-border);
+  background-color: var(--cc-input-bg);
+  color: var(--cc-text-primary);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.cc-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.cc-field-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.cc-field-error {
+  color: var(--cc-danger);
+  font-weight: 500;
+}
+
+.cc-field-counter {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--cc-text-secondary);
+}
+
+.cc-code-box {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--cc-border);
+  background-color: var(--cc-input-bg);
+}
+
+.cc-code-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--cc-border-subtle);
+  background-color: var(--cc-surface);
+  font-size: 0.75rem;
+}
+
+.cc-code-format {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  color: var(--cc-text-secondary);
+}
+
+.cc-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cc-code-wrap {
+  display: flex;
+  min-height: 8rem;
+  overflow: auto;
+}
+
+.cc-code-gutter {
+  flex-shrink: 0;
+  user-select: none;
+  text-align: right;
+  padding: 0.75rem 0.625rem 0.75rem 0.5rem;
+  border-right: 1px solid var(--cc-border-subtle);
+  background-color: var(--cc-surface);
+  color: var(--cc-text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5rem;
+}
+
+.cc-code-layer {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-code-highlight,
+.cc-code-overlay {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cc-code-highlight {
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  color: var(--cc-text-primary);
+}
+
+.cc-code-overlay {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--cc-text-primary);
+  outline: none;
+}
+
+.cc-code-overlay::selection {
+  background-color: color-mix(in oklab, var(--cc-primary) 28%, transparent);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.cc-code-diagnostics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border-top: 1px solid var(--cc-border-subtle);
+  background-color: var(--cc-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+}
+
+.cc-code-ok {
+  color: #15803d;
+}
+
+.cc-code-diag {
+  border: 1px solid var(--cc-danger);
+  background-color: var(--cc-error-bg);
+  color: var(--cc-danger);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+}
