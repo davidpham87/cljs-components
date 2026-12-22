@@ -97,6 +97,9 @@ one pure `.cljc` state machine guaranteeing:
 - **Wave 1 namespaces**: `cljs-components.headless.text-input`,
   `cljs-components.headless.syntax`, `cljs-components.rf.text-input`,
   `cljs-components.ui.text-input`, and `cljs-components.ui.code-input`.
+- **Wave 2 namespaces**: `headless.{primitives,select,card,table}`,
+  `rf.{select,card,table}`, and
+  `ui.{button,badge,form,alert,progress,card,table,data-display,code-view}`.
 
 ## 5. Verification Checklist
 

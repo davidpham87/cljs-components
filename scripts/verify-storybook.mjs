@@ -80,18 +80,20 @@ async function run() {
       if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
     });
     const checks = [
-      { id: "foundation-wave-0--skin-comparison", minRoots: 3 },
-      { id: "inputs-text-input-family--skin-parity-comparison", minRoots: 3 },
-      { id: "inputs-text-input-family--code-input-edn", minRoots: 1 },
+      { id: "foundation-wave-0--skin-comparison", sel: '[data-slot="root"]', min: 3 },
+      { id: "inputs-text-input-family--skin-parity-comparison", sel: '[data-slot="root"]', min: 3 },
+      { id: "inputs-text-input-family--code-input-edn", sel: '[data-slot="root"]', min: 1 },
+      { id: "primitives-wave-2-core--sortable-table", sel: 'th[aria-sort="ascending"]', min: 1 },
+      { id: "primitives-wave-2-core--wave-2-skin-parity", sel: '[data-slot="root"]', min: 9 },
     ];
     for (const c of checks) {
       const storyUrl = `${url}/iframe.html?id=${c.id}&viewMode=story`;
       await page.goto(storyUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('[data-slot="root"]', { timeout: 15000 });
-      const count = await page.locator('[data-slot="root"]').count();
+      await page.waitForSelector(c.sel, { timeout: 15000 });
+      const count = await page.locator(c.sel).count();
       const text = (await page.locator("body").innerText()).trim();
-      console.log(`Story ${c.id}: ${count} root nodes, ${text.length} chars`);
-      if (count < c.minRoots) {
+      console.log(`Story ${c.id}: ${count} ${c.sel} nodes, ${text.length} chars`);
+      if (count < c.min) {
         throw new Error(`Unexpected render for ${c.id}: count=${count}`);
       }
     }

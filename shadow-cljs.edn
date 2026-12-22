@@ -20,5 +20,12 @@
       TextFieldStory      cljs-components.storybook.wave1/TextFieldStory
       TextareaStory       cljs-components.storybook.wave1/TextareaStory
       CodeInputStory      cljs-components.storybook.wave1/CodeInputStory
-      TextFieldSkinsStory cljs-components.storybook.wave1/TextFieldSkinsStory
-      applyTheme          cljs-components.storybook.bridge/apply-theme!}}}}}}
+      TextFieldSkinsStory     cljs-components.storybook.wave1/TextFieldSkinsStory
+      ButtonsAndBadgesStory   cljs-components.storybook.wave2/ButtonsAndBadgesStory
+      SelectAndFormStory      cljs-components.storybook.wave2/SelectAndFormStory
+      AlertsAndProgressStory  cljs-components.storybook.wave2/AlertsAndProgressStory
+      CardsAndCollapsibleStory cljs-components.storybook.wave2/CardsAndCollapsibleStory
+      SortableTableStory      cljs-components.storybook.wave2/SortableTableStory
+      DataDisplayAndCodeStory cljs-components.storybook.wave2/DataDisplayAndCodeStory
+      Wave2SkinParityStory    cljs-components.storybook.wave2/Wave2SkinParityStory
+      applyTheme              cljs-components.storybook.bridge/apply-theme!}}}}}}
