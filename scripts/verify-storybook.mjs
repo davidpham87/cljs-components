@@ -80,15 +80,15 @@ async function run() {
       if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
     });
     const checks = [
-      { id: "foundation-wave-0--skin-comparison", sel: '[data-slot="root"]', min: 3 },
-      { id: "inputs-text-input-family--skin-parity-comparison", sel: '[data-slot="root"]', min: 3 },
-      { id: "inputs-text-input-family--code-input-edn", sel: '[data-slot="root"]', min: 1 },
-      { id: "primitives-wave-2-core--sortable-table", sel: 'th[aria-sort="ascending"]', min: 1 },
-      { id: "primitives-wave-2-core--wave-2-skin-parity", sel: '[data-slot="root"]', min: 9 },
-      { id: "layout-navigation-wave-3--tabs-and-nav-tabs", sel: '[role="tab"][aria-selected="true"]', min: 1 },
-      { id: "layout-navigation-wave-3--wave-3-skin-parity", sel: '[role="tablist"]', min: 3 },
-      { id: "controls-utilities-wave-4--dogfood-workbench", sel: '[data-token="keyword"]', min: 1 },
-      { id: "controls-utilities-wave-4--wave-4-skin-parity", sel: 'input[type="range"]', min: 3 },
+      { id: "foundation-theme-skins--skin-comparison", sel: '[data-slot="root"]', min: 3 },
+      { id: "inputs-text-inputs--skin-parity-comparison", sel: '[data-slot="root"]', min: 3 },
+      { id: "inputs-code-editor--code-input-edn", sel: '[data-slot="root"]', min: 1 },
+      { id: "data-display-cards-table--sortable-table", sel: 'th[aria-sort="ascending"]', min: 1 },
+      { id: "feedback-alerts-progress--feedback-skin-parity", sel: '[data-slot="root"]', min: 9 },
+      { id: "navigation-tabs-nav-tabs--tabs-and-nav-tabs", sel: '[role="tab"][aria-selected="true"]', min: 1 },
+      { id: "navigation-tabs-nav-tabs--tabs-skin-parity", sel: '[role="tablist"]', min: 3 },
+      { id: "workbench-live-playground--dogfood-workbench", sel: '[data-token="keyword"]', min: 1 },
+      { id: "inputs-form-controls--controls-skin-parity", sel: 'input[type="range"]', min: 3 },
     ];
     for (const c of checks) {
       const storyUrl = `${url}/iframe.html?id=${c.id}&viewMode=story`;

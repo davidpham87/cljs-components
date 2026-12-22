@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  CodeInputStory,
   TextareaStory,
   TextFieldSkinsStory,
   TextFieldStory,
@@ -8,7 +7,7 @@ import {
 } from "../target/storybook-cljs/stories.js";
 
 export default {
-  title: "Inputs/Text Input Family",
+  title: "Inputs/Text Inputs",
   component: TextFieldStory,
   argTypes: {
     skin: {
@@ -36,10 +35,6 @@ export const NumericDraftField = {
 
 export const TextareaAutoGrow = {
   render: (args) => <TextareaStory {...args} />,
-};
-
-export const CodeInputEDN = {
-  render: (args) => <CodeInputStory {...args} />,
 };
 
 export const SkinParityComparison = {

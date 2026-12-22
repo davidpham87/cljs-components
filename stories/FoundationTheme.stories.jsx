@@ -5,7 +5,7 @@ import {
 } from "../target/storybook-cljs/stories.js";
 
 export default {
-  title: "Foundation/Wave 0",
+  title: "Foundation/Theme & Skins",
   component: ThemeShowcase,
   argTypes: {
     skin: {
@@ -17,14 +17,10 @@ export default {
 };
 
 export const ThemePalette = {
-  args: {
-    title: "Wave 0 Design Tokens",
-  },
+  args: { title: "Design Tokens & Palettes" },
 };
 
 export const SkinComparison = {
   render: (args) => <SkinShowcase {...args} />,
-  args: {
-    title: "Open Skin Parity",
-  },
+  args: { title: "Open Skin Parity" },
 };

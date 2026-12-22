@@ -53,3 +53,25 @@ const withThemeAndSkin = (Story, context) => {
 };
 
 export const decorators = [withThemeAndSkin];
+
+export const parameters = {
+  options: {
+    storySort: {
+      order: [
+        "Foundation",
+        "Actions",
+        "Inputs",
+        ["Text Inputs", "Code Editor", "Form & Controls"],
+        "Navigation",
+        ["Tabs & Nav Tabs", "Sidebar", "Top Bar & Drawer"],
+        "Layout",
+        ["Containers & Headers", "Split View", "Fullscreen Overlay"],
+        "Overlays",
+        "Feedback",
+        "Data Display",
+        ["Cards & Table", "Code & EDN Inspector"],
+        "Workbench",
+      ],
+    },
+  },
+};
