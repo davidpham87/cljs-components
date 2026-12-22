@@ -28,4 +28,11 @@
       SortableTableStory      cljs-components.storybook.wave2/SortableTableStory
       DataDisplayAndCodeStory cljs-components.storybook.wave2/DataDisplayAndCodeStory
       Wave2SkinParityStory    cljs-components.storybook.wave2/Wave2SkinParityStory
+      LayoutAndHeadersStory   cljs-components.storybook.wave3/LayoutAndHeadersStory
+      SplitViewStory          cljs-components.storybook.wave3/SplitViewStory
+      TabsAndNavTabsStory     cljs-components.storybook.wave3/TabsAndNavTabsStory
+      SidebarStory            cljs-components.storybook.wave3/SidebarStory
+      TopBarAndDrawerStory    cljs-components.storybook.wave3/TopBarAndDrawerStory
+      ModalDialogStory        cljs-components.storybook.wave3/ModalDialogStory
+      Wave3SkinParityStory    cljs-components.storybook.wave3/Wave3SkinParityStory
       applyTheme              cljs-components.storybook.bridge/apply-theme!}}}}}}

@@ -100,6 +100,9 @@ one pure `.cljc` state machine guaranteeing:
 - **Wave 2 namespaces**: `headless.{primitives,select,card,table}`,
   `rf.{select,card,table}`, and
   `ui.{button,badge,form,alert,progress,card,table,data-display,code-view}`.
+- **Wave 3 namespaces**: `headless.{split-view,tabs,navigation,dialog}`,
+  `rf.{split-view,tabs,navigation,dialog}`, and
+  `ui.{layout,split-view,tabs,sidebar,navigation,dialog}`.
 
 ## 5. Verification Checklist
 
