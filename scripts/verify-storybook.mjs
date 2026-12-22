@@ -87,6 +87,8 @@ async function run() {
       { id: "primitives-wave-2-core--wave-2-skin-parity", sel: '[data-slot="root"]', min: 9 },
       { id: "layout-navigation-wave-3--tabs-and-nav-tabs", sel: '[role="tab"][aria-selected="true"]', min: 1 },
       { id: "layout-navigation-wave-3--wave-3-skin-parity", sel: '[role="tablist"]', min: 3 },
+      { id: "controls-utilities-wave-4--dogfood-workbench", sel: '[data-token="keyword"]', min: 1 },
+      { id: "controls-utilities-wave-4--wave-4-skin-parity", sel: 'input[type="range"]', min: 3 },
     ];
     for (const c of checks) {
       const storyUrl = `${url}/iframe.html?id=${c.id}&viewMode=story`;

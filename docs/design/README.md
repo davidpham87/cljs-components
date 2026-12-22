@@ -33,7 +33,7 @@ state management, and visual styling.
 | Wave 1 | Text input family (`text-input`, `field`, `code`) | Complete |
 | Wave 2 | Core form, action, and display primitives | Complete |
 | Wave 3 | Layout, tabs, navigation, and modal dialog primitives | Complete |
-| Wave 4 | Data-driven controls, inspector, and fullscreen overlay | Pending |
+| Wave 4 | Data-driven controls, inspector, and fullscreen overlay | Complete |
 
 ## Core Principle
 

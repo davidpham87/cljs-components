@@ -103,6 +103,9 @@ one pure `.cljc` state machine guaranteeing:
 - **Wave 3 namespaces**: `headless.{split-view,tabs,navigation,dialog}`,
   `rf.{split-view,tabs,navigation,dialog}`, and
   `ui.{layout,split-view,tabs,sidebar,navigation,dialog}`.
+- **Wave 4 namespaces**: `headless.{controls,edn-inspector,overlay}`,
+  `util.async-buffer`, `rf.{controls,overlay}`, and
+  `ui.{controls,inspector,overlay}`.
 
 ## 5. Verification Checklist
 

@@ -35,4 +35,9 @@
       TopBarAndDrawerStory    cljs-components.storybook.wave3/TopBarAndDrawerStory
       ModalDialogStory        cljs-components.storybook.wave3/ModalDialogStory
       Wave3SkinParityStory    cljs-components.storybook.wave3/Wave3SkinParityStory
+      ControlsPanelStory      cljs-components.storybook.wave4/ControlsPanelStory
+      EdnInspectorStory       cljs-components.storybook.wave4/EdnInspectorStory
+      FullscreenOverlayStory  cljs-components.storybook.wave4/FullscreenOverlayStory
+      DogfoodWorkbenchStory   cljs-components.storybook.wave4/DogfoodWorkbenchStory
+      Wave4SkinParityStory    cljs-components.storybook.wave4/Wave4SkinParityStory
       applyTheme              cljs-components.storybook.bridge/apply-theme!}}}}}}
