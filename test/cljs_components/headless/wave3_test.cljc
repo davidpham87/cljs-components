@@ -1,0 +1,86 @@
+(ns cljs-components.headless.wave3-test
+  "Unit and property-based tests for Wave 3 headless state machines."
+  (:require [cljs-components.headless.dialog :as dlg]
+            [cljs-components.headless.navigation :as nav]
+            [cljs-components.headless.split-view :as sv]
+            [cljs-components.headless.tabs :as tabs]
+            [clojure.test :refer [deftest is testing]]
+            [clojure.test.check.clojure-test :refer [defspec]]
+            [clojure.test.check.generators :as gen]
+            [clojure.test.check.properties :as prop]))
+
+(def ^:private sample-tabs
+  [{:tab/id :a :tab/label "Alpha"}
+   {:tab/id :b :tab/label "Beta" :tab/disabled? true}
+   {:tab/id :c :tab/label "Gamma"}
+   {:tab/id :d :tab/label "Delta"}])
+
+(deftest tabs-manual-and-aria-test
+  (testing "manual mode moves focus before Enter selects; omits aria-controls"
+    (let [s0 (tabs/init-state {:tabs/id "t1" :tabs/items sample-tabs
+                               :tabs/activation :manual})
+          r1 (tabs/on-key-down s0 sample-tabs "ArrowRight" :horizontal)
+          r2 (tabs/on-key-down (:state r1) sample-tabs "Enter" :horizontal)
+          btn-attrs (tabs/build-tab-attrs (:state r2) (nth sample-tabs 2))]
+      (is (= :a (:tabs/active-id (:state r1))))
+      (is (= :c (:tabs/focused-id (:state r1))))
+      (is (= :c (:tabs/active-id (:state r2))))
+      (is (not (contains? btn-attrs :aria-controls)))
+      (is (tabs/valid-state? (:state r2))))))
+
+(deftest navigation-and-dialog-attrs-test
+  (testing "nav uses aria-current; dialog omits role and aria-modal"
+    (let [ns0 (nav/init-state {:nav/id "n1" :nav/active-id :home})
+          ns1 (nav/toggle-drawer ns0)
+          ns2 (nav/select-item ns1 :docs)
+          link (nav/build-nav-link-attrs {:nav/id :docs :nav/href "/docs"}
+                                         (:nav/active-id ns2))
+          ds0 (dlg/init-state {:dialog/id "d1"})
+          d-attrs (dlg/build-dialog-attrs (dlg/open-dialog ds0)
+                                          {:dialog/title "Confirm"
+                                           :dialog/closedby :any})]
+      (is (true? (:nav/drawer-open? ns1)))
+      (is (false? (:nav/drawer-open? ns2)))
+      (is (= "page" (:aria-current link)))
+      (is (not (contains? d-attrs :role)))
+      (is (not (contains? d-attrs :aria-modal)))
+      (is (= "d1-title" (:aria-labelledby d-attrs)))
+      (is (= "any" (:closedby d-attrs)))
+      (is (dlg/valid-state? (dlg/close-dialog ds0 "ok"))))))
+
+(defspec tabs-arrow-navigation-always-lands-on-enabled-tab 50
+  (prop/for-all [k (gen/elements ["ArrowRight" "ArrowLeft" "Home" "End"])
+                 orient (gen/elements [:horizontal :vertical])
+                 start-id (gen/elements [:a :c :d])]
+    (let [items (if (= :vertical orient) sample-tabs sample-tabs)
+          key-name (if (= :vertical orient)
+                     ({"ArrowRight" "ArrowDown" "ArrowLeft" "ArrowUp"
+                       "Home" "Home" "End" "End"} k)
+                     k)
+          s0 (assoc (tabs/init-state {:tabs/items items})
+                    :tabs/active-id start-id
+                    :tabs/focused-id start-id)
+          {:keys [state focus-id]} (tabs/on-key-down s0 items key-name orient)
+          enabled (set (tabs/enabled-ids items))]
+      (and (contains? enabled focus-id)
+           (contains? enabled (:tabs/active-id state))
+           (tabs/valid-state? state)))))
+
+(defspec split-view-transitions-always-produce-valid-state 50
+  (prop/for-all [ratio (gen/elements [:1-1 :2-1 :1-2 :1-3])
+                 tab (gen/elements [:left :right])
+                 mode (gen/elements [:split :left :right])]
+    (let [s0 (sv/init-state {:split/id "s1" :split/ratio ratio})
+          s1 (-> s0
+                 (sv/set-mobile-tab tab)
+                 (sv/set-desktop-mode mode))]
+      (and (sv/valid-state? s1)
+           (= tab (:split/mobile-tab s1))
+           (= mode (:split/desktop-mode s1))))))
+
+(defspec point-outside-rect-consistent-with-bounds 50
+  (prop/for-all [x (gen/choose -50 150)
+                 y (gen/choose -50 150)]
+    (let [rect {:left 10 :right 90 :top 20 :bottom 80}
+          inside? (and (<= 10 x 90) (<= 20 y 80))]
+      (= (not inside?) (dlg/point-outside-rect? x y rect)))))
