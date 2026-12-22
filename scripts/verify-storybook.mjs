@@ -89,6 +89,7 @@ async function run() {
       { id: "navigation-tabs-nav-tabs--tabs-skin-parity", sel: '[role="tablist"]', min: 3 },
       { id: "workbench-live-playground--dogfood-workbench", sel: '[data-token="keyword"]', min: 1 },
       { id: "inputs-form-controls--controls-skin-parity", sel: 'input[type="range"]', min: 3 },
+      { id: "inputs-state-sync-demo--state-sync-demo", sel: '#sb-sync-rf-input', min: 1 },
     ];
     for (const c of checks) {
       const storyUrl = `${url}/iframe.html?id=${c.id}&viewMode=story`;

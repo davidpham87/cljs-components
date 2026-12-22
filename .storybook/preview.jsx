@@ -61,7 +61,7 @@ export const parameters = {
         "Foundation",
         "Actions",
         "Inputs",
-        ["Text Inputs", "Code Editor", "Form & Controls"],
+        ["Text Inputs", "State Sync Demo", "Code Editor", "Form & Controls"],
         "Navigation",
         ["Tabs & Nav Tabs", "Sidebar", "Top Bar & Drawer"],
         "Layout",

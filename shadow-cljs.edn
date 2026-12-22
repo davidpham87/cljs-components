@@ -40,4 +40,5 @@
       FullscreenOverlayStory  cljs-components.storybook.wave4/FullscreenOverlayStory
       DogfoodWorkbenchStory   cljs-components.storybook.wave4/DogfoodWorkbenchStory
       Wave4SkinParityStory    cljs-components.storybook.wave4/Wave4SkinParityStory
+      StateSyncDemoStory      cljs-components.storybook.state-sync/StateSyncDemoStory
       applyTheme              cljs-components.storybook.bridge/apply-theme!}}}}}}
