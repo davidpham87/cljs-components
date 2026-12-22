@@ -1,7 +1,8 @@
 (ns cljs-components.style.tailwind-md3
   "Built-in :tailwind-md3 skin with static Tailwind v4 utility literals."
   (:require [cljs-components.style.core :as style]
-            [cljs-components.style.tailwind-md3-wave2]))
+            [cljs-components.style.tailwind-md3-wave2]
+            [cljs-components.style.tailwind-md3-wave3]))
 
 ;; Tailwind v4 Oxide requires complete static utility string literals.
 (defmethod style/resolve-skin [:tailwind-md3 :surface]

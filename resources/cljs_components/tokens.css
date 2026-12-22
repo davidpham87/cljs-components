@@ -235,3 +235,12 @@ textarea:focus-visible,
     min-width: 44px;
   }
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

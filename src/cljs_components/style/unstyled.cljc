@@ -89,3 +89,52 @@
 (defmethod style/resolve-skin [:unstyled :code-view]
   [_ _ _]
   {:root "" :code ""})
+
+(defmethod style/resolve-skin [:unstyled :layout]
+  [_ _ _]
+  {:root "" :page "" :container "" :section "" :grid ""
+   :flex-row "" :flex-col "" :header "" :main ""})
+
+(defmethod style/resolve-skin [:unstyled :page-header]
+  [_ _ _]
+  {:root "" :title "" :subtitle "" :actions ""})
+
+(defmethod style/resolve-skin [:unstyled :section-header]
+  [_ _ _]
+  {:root "" :title "" :description "" :actions ""})
+
+(defmethod style/resolve-skin [:unstyled :tool-view]
+  [_ _ _]
+  {:root "" :toolbar "" :title "" :actions "" :body ""})
+
+(defmethod style/resolve-skin [:unstyled :split-view]
+  [_ _ _]
+  {:root "" :mobile-bar "" :mobile-tab "" :desktop-bar ""
+   :mode-group "" :mode-btn "" :panes "" :pane ""})
+
+(defmethod style/resolve-skin [:unstyled :tabs]
+  [_ _ _]
+  {:root "" :tablist "" :tab "" :panel "" :panel-body ""})
+
+(defmethod style/resolve-skin [:unstyled :nav-tabs]
+  [_ _ _]
+  {:root "" :list "" :item "" :link ""})
+
+(defmethod style/resolve-skin [:unstyled :sidebar]
+  [_ _ _]
+  {:root "" :list "" :item "" :link "" :label "" :badge "" :meta ""})
+
+(defmethod style/resolve-skin [:unstyled :top-bar]
+  [_ _ _]
+  {:root "" :menu-btn "" :brand "" :nav "" :list ""
+   :link "" :actions ""})
+
+(defmethod style/resolve-skin [:unstyled :nav-drawer]
+  [_ _ _]
+  {:dialog "" :panel "" :header "" :brand "" :close-btn ""
+   :nav "" :list "" :link "" :footer ""})
+
+(defmethod style/resolve-skin [:unstyled :dialog]
+  [_ _ _]
+  {:dialog "" :header "" :title "" :close-btn ""
+   :description "" :body "" :footer ""})

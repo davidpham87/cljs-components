@@ -158,3 +158,68 @@
   [_ _ _]
   {:root "cc-code-pre"
    :code ""})
+
+(defmethod style/resolve-skin [:semantic-css :layout]
+  [_ _ _]
+  {:root "cc-main" :page "cc-page" :container "cc-container"
+   :section "cc-section" :grid "cc-grid" :flex-row "cc-flex-row"
+   :flex-col "cc-flex-col" :header "cc-header" :main "cc-main"})
+
+(defmethod style/resolve-skin [:semantic-css :page-header]
+  [_ _ _]
+  {:root "cc-page-header" :title "cc-page-title"
+   :subtitle "cc-page-subtitle" :actions "cc-page-actions"})
+
+(defmethod style/resolve-skin [:semantic-css :section-header]
+  [_ _ _]
+  {:root "cc-section-header" :title "cc-section-title"
+   :description "cc-section-desc" :actions "cc-page-actions"})
+
+(defmethod style/resolve-skin [:semantic-css :tool-view]
+  [_ _ _]
+  {:root "cc-tool-view" :toolbar "cc-tool-toolbar"
+   :title "cc-section-title" :actions "cc-page-actions"
+   :body "cc-tool-body"})
+
+(defmethod style/resolve-skin [:semantic-css :split-view]
+  [_ _ _]
+  {:root "cc-split" :mobile-bar "cc-split-mobile-bar"
+   :mobile-tab "cc-split-tab" :desktop-bar "cc-split-desktop-bar"
+   :mode-group "cc-split-mode-group" :mode-btn "cc-split-mode-btn"
+   :panes "cc-split-panes" :pane "cc-split-pane"})
+
+(defmethod style/resolve-skin [:semantic-css :tabs]
+  [_ _ _]
+  {:root "cc-tabs" :tablist "cc-tablist" :tab "cc-tab"
+   :panel "cc-tab-panel" :panel-body "cc-tab-panel-body"})
+
+(defmethod style/resolve-skin [:semantic-css :nav-tabs]
+  [_ _ _]
+  {:root "cc-nav-tabs" :list "cc-nav-tabs-list" :item ""
+   :link "cc-nav-tab-link"})
+
+(defmethod style/resolve-skin [:semantic-css :sidebar]
+  [_ _ _]
+  {:root "cc-sidebar" :list "cc-sidebar-list" :item ""
+   :link "cc-sidebar-item" :label "" :badge "cc-sidebar-badge" :meta ""})
+
+(defmethod style/resolve-skin [:semantic-css :top-bar]
+  [_ _ _]
+  {:root "cc-topbar" :menu-btn "cc-icon-btn" :brand "cc-topbar-brand"
+   :nav "cc-topbar-nav" :list "cc-topbar-list" :link "cc-topbar-link"
+   :actions "cc-topbar-actions"})
+
+(defmethod style/resolve-skin [:semantic-css :nav-drawer]
+  [_ _ _]
+  {:dialog "cc-drawer" :panel "cc-drawer-panel"
+   :header "cc-drawer-header" :brand "cc-topbar-brand"
+   :close-btn "cc-icon-btn" :nav "cc-drawer-nav"
+   :list "cc-sidebar-list" :link "cc-sidebar-item"
+   :footer "cc-drawer-footer"})
+
+(defmethod style/resolve-skin [:semantic-css :dialog]
+  [_ _ _]
+  {:dialog "cc-dialog" :header "cc-dialog-header"
+   :title "cc-dialog-title" :close-btn "cc-icon-btn"
+   :description "cc-dialog-desc" :body "cc-dialog-body"
+   :footer "cc-dialog-footer"})
