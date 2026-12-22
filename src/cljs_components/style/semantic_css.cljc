@@ -223,3 +223,23 @@
    :title "cc-dialog-title" :close-btn "cc-icon-btn"
    :description "cc-dialog-desc" :body "cc-dialog-body"
    :footer "cc-dialog-footer"})
+
+(defmethod style/resolve-skin [:semantic-css :controls]
+  [_ _ _]
+  {:root "cc-controls" :row "cc-control-row" :label "cc-control-label"
+   :value "cc-control-value" :range "cc-range"
+   :toggle-row "cc-toggle-row" :switch "cc-switch"
+   :choice-group "cc-choice-group" :choice-btn "cc-choice-btn"
+   :reset-btn "cc-btn cc-btn-sm"})
+
+(defmethod style/resolve-skin [:semantic-css :edn-inspector]
+  [_ _ _]
+  {:root "cc-inspector" :header "cc-inspector-header"
+   :title "cc-inspector-title" :meta "cc-inspector-meta" :pre ""})
+
+(defmethod style/resolve-skin [:semantic-css :overlay]
+  [_ _ _]
+  {:root "cc-overlay-root" :mini-bar "cc-overlay-mini"
+   :toolbar "cc-overlay-toolbar" :btn "cc-overlay-btn"
+   :drawer "cc-overlay-drawer" :drawer-header "cc-overlay-drawer-header"
+   :title "cc-overlay-title" :nav-group "cc-choice-group"})

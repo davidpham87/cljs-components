@@ -138,3 +138,18 @@
   [_ _ _]
   {:dialog "" :header "" :title "" :close-btn ""
    :description "" :body "" :footer ""})
+
+(defmethod style/resolve-skin [:unstyled :controls]
+  [_ _ _]
+  {:root "" :row "" :label "" :value "" :range ""
+   :toggle-row "" :switch "" :choice-group "" :choice-btn ""
+   :reset-btn ""})
+
+(defmethod style/resolve-skin [:unstyled :edn-inspector]
+  [_ _ _]
+  {:root "" :header "" :title "" :meta "" :pre ""})
+
+(defmethod style/resolve-skin [:unstyled :overlay]
+  [_ _ _]
+  {:root "" :mini-bar "" :toolbar "" :btn "" :drawer ""
+   :drawer-header "" :title "" :nav-group ""})
