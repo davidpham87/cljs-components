@@ -63,3 +63,98 @@
    :diagnostics "cc-code-diagnostics"
    :diag-ok "cc-code-ok"
    :diag-item "cc-code-diag"})
+
+(def ^:private btn-size-cls
+  {:xs "cc-btn-xs" :sm "cc-btn-sm" :md "cc-btn-md"})
+
+(def ^:private btn-var-cls
+  {:primary "cc-btn-primary" :danger "cc-btn-danger"
+   :tonal "cc-btn-tonal" :info "cc-btn-info"})
+
+(defmethod style/resolve-skin [:semantic-css :button]
+  [_ _ {:keys [variant size]}]
+  {:root (style/join-classes "cc-btn"
+                             (get btn-size-cls (or size :md) "cc-btn-md")
+                             (get btn-var-cls variant ""))})
+
+(defmethod style/resolve-skin [:semantic-css :help-button]
+  [_ _ _]
+  {:root "cc-help-btn"})
+
+(def ^:private badge-tone-cls
+  {:info "cc-badge-info" :success "cc-badge-success"
+   :warning "cc-badge-warning" :danger "cc-badge-danger"})
+
+(defmethod style/resolve-skin [:semantic-css :badge]
+  [_ _ {:keys [tone]}]
+  {:root (style/join-classes "cc-badge" (get badge-tone-cls tone ""))})
+
+(defmethod style/resolve-skin [:semantic-css :label]
+  [_ _ _]
+  {:root "cc-label"})
+
+(defmethod style/resolve-skin [:semantic-css :select]
+  [_ _ state]
+  {:root "cc-field"
+   :label "cc-field-label"
+   :helper "cc-field-helper"
+   :input (if (false? (:select/valid? state))
+            "cc-select cc-input-invalid"
+            "cc-select")
+   :error "cc-field-error"})
+
+(def ^:private alert-tone-cls
+  {:info "cc-alert-info" :success "cc-alert-success"
+   :warning "cc-alert-warning" :danger "cc-alert-danger"})
+
+(defmethod style/resolve-skin [:semantic-css :alert]
+  [_ _ {:keys [tone]}]
+  {:root (style/join-classes "cc-alert"
+                             (get alert-tone-cls (or tone :info) ""))
+   :title "cc-alert-title"
+   :description "cc-alert-desc"
+   :body "cc-alert-body"
+   :footer "cc-alert-footer"})
+
+(defmethod style/resolve-skin [:semantic-css :progress]
+  [_ _ _]
+  {:root "cc-progress"
+   :header "cc-progress-header"
+   :label "cc-progress-label"
+   :value "cc-progress-value"
+   :track "cc-progress-track"
+   :fill "cc-progress-fill"})
+
+(defmethod style/resolve-skin [:semantic-css :card]
+  [_ _ _]
+  {:root "cc-card"
+   :heading "cc-card-heading"
+   :trigger "cc-card-trigger"
+   :icon "cc-card-icon"
+   :body "cc-card-body"})
+
+(defmethod style/resolve-skin [:semantic-css :table]
+  [_ _ _]
+  {:container "cc-table-container"
+   :table "cc-table"
+   :caption "cc-table-caption"
+   :thead "cc-thead"
+   :tbody "cc-tbody"
+   :tr "cc-tr"
+   :th "cc-th"
+   :sort-btn "cc-sort-btn"
+   :td "cc-td"})
+
+(defmethod style/resolve-skin [:semantic-css :kv-list]
+  [_ _ _]
+  {:root "cc-kv"
+   :title "cc-kv-title"
+   :list "cc-kv-list"
+   :row "cc-kv-row"
+   :key "cc-kv-key"
+   :value "cc-kv-val"})
+
+(defmethod style/resolve-skin [:semantic-css :code-view]
+  [_ _ _]
+  {:root "cc-code-pre"
+   :code ""})

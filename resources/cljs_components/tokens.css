@@ -28,6 +28,18 @@
   --cc-input-bg-dark: #232831;
   --cc-error-bg-light: #fef2f2;
   --cc-error-bg-dark: #3b2328;
+  --cc-info-light: #1d4ed8;
+  --cc-info-dark: #88c0d0;
+  --cc-info-bg-light: #eff6ff;
+  --cc-info-bg-dark: #223042;
+  --cc-success-light: #15803d;
+  --cc-success-dark: #a3be8c;
+  --cc-success-bg-light: #f0fdf4;
+  --cc-success-bg-dark: #233329;
+  --cc-warning-light: #b45309;
+  --cc-warning-dark: #ebcb8b;
+  --cc-warning-bg-light: #fffbeb;
+  --cc-warning-bg-dark: #3a3022;
   --syntax-keyword: #1d4ed8;
   --syntax-key: #1e40af;
   --syntax-string: #b91c1c;
@@ -51,6 +63,12 @@
   --cc-focus-ring: var(--cc-focus-ring-light);
   --cc-input-bg: var(--cc-input-bg-light);
   --cc-error-bg: var(--cc-error-bg-light);
+  --cc-info: var(--cc-info-light);
+  --cc-info-bg: var(--cc-info-bg-light);
+  --cc-success: var(--cc-success-light);
+  --cc-success-bg: var(--cc-success-bg-light);
+  --cc-warning: var(--cc-warning-light);
+  --cc-warning-bg: var(--cc-warning-bg-light);
   --cc-state-hover: color-mix(in oklab, var(--cc-text-primary) 8%, transparent);
   --cc-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
@@ -69,6 +87,12 @@
     --cc-focus-ring: var(--cc-focus-ring-dark);
     --cc-input-bg: var(--cc-input-bg-dark);
     --cc-error-bg: var(--cc-error-bg-dark);
+    --cc-info: var(--cc-info-dark);
+    --cc-info-bg: var(--cc-info-bg-dark);
+    --cc-success: var(--cc-success-dark);
+    --cc-success-bg: var(--cc-success-bg-dark);
+    --cc-warning: var(--cc-warning-dark);
+    --cc-warning-bg: var(--cc-warning-bg-dark);
   }
 
   @supports (color: light-dark(white, black)) {
@@ -113,6 +137,18 @@
       var(--cc-error-bg-light),
       var(--cc-error-bg-dark)
     );
+    --cc-info: light-dark(var(--cc-info-light), var(--cc-info-dark));
+    --cc-info-bg: light-dark(var(--cc-info-bg-light), var(--cc-info-bg-dark));
+    --cc-success: light-dark(var(--cc-success-light), var(--cc-success-dark));
+    --cc-success-bg: light-dark(
+      var(--cc-success-bg-light),
+      var(--cc-success-bg-dark)
+    );
+    --cc-warning: light-dark(var(--cc-warning-light), var(--cc-warning-dark));
+    --cc-warning-bg: light-dark(
+      var(--cc-warning-bg-light),
+      var(--cc-warning-bg-dark)
+    );
   }
 
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -146,6 +182,18 @@
 body {
   background-color: var(--cc-bg-page);
   color: var(--cc-text-primary);
+}
+
+.cc-sr-only:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 
 button:focus-visible,
