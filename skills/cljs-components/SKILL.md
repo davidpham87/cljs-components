@@ -37,7 +37,8 @@ Choose a styling mode in the host app:
 - **`:unstyled`**: Load no CSS; style `[data-slot]` and `[data-state]`.
 - **`:semantic-css`**: Include `resources/cljs_components/tokens.css` and
   `semantic.css` (which imports `semantic_wave3.css`,
-  `semantic_wave4.css`, and `semantic_p0.css`; no Tailwind required).
+  `semantic_wave4.css`, `semantic_p0.css`, and `semantic_p1.css`; no
+  Tailwind required; 64 total skin-registered components).
 - **`:tailwind-md3`**: Standalone — include
   `resources/cljs_components/tokens.css` and a Tailwind v4 `@source`
   directive pointing at the library's `src/` directory (no `semantic.css`
@@ -60,7 +61,7 @@ Every stateful component supports **Controlled Mode** (`:value` +
 `:on-change`, no Re-frame required) and **Re-frame Mode** (`:rf/id`
 isolated slice). Custom `:rf/sub` (raw value or state map) is implemented
 on `text-input`; `:rf/event` is accepted on `text-input`, `form`,
-`file-upload`, `popover`, and `combobox`.
+`file-upload`, `popover`, `combobox`, and `inline-edit`.
 
 ## 3. Customizing Styles (Open Extension)
 
@@ -131,6 +132,16 @@ one pure `.cljc` state machine guaranteeing:
   - `rf.combobox` (`file-upload` & `tooltip` are controlled/local-only)
   - `ui.{checkbox,radio-group,switch,pagination,file-upload}`
   - `ui.{popover,menu,tooltip,toast,combobox}`
+- **Wave 6 (P1)** (`64` total skin-registered components):
+  - `headless.{accordion,breadcrumb,avatar,slider,tag-input}`
+  - `headless.{toggle-group,inline-edit,command,date-picker}`
+  - `headless.{tree,stepper,sheet}`
+  - `rf.{accordion,slider,tag-input,toggle-group,command,date-picker}`
+  - `rf.{tree,stepper,sheet}` (`breadcrumb`, `avatar`, `inline-edit`
+    have no `rf/*` slice; `inline-edit` accepts `:rf/event`)
+  - `ui.{accordion,breadcrumb,avatar,slider,tag-input,toggle-group}`
+  - `ui.{inline-edit,command,date-picker,tree,stepper,sheet}`
+  - Skin keys: `:command-palette` (`command`), `:tree-view` (`tree`).
 
 ## 5. Verification Checklist
 

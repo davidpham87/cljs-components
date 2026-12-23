@@ -64,6 +64,18 @@ Abbreviations for source repos:
 | Tooltip | Core | `*.tooltip` | `.cljc` | No | W5 |
 | Toast viewport | Core | `*.toast` | `.cljc` | Optional | W5 |
 | Combobox | Core | `*.combobox` | `.cljc` | Optional | W5 |
+| Accordion | Core | `*.accordion` | `.cljc` | Optional | W6 |
+| Breadcrumb | Core | `*.breadcrumb` | `.cljc` | No | W6 |
+| Avatar | Core | `*.avatar` | `.cljc` | No | W6 |
+| Slider | Core | `*.slider` | `.cljc` | Optional | W6 |
+| Tag input | Core | `*.tag-input` | `.cljc` | Optional | W6 |
+| Toggle group | Core | `*.toggle-group` | `.cljc` | Optional | W6 |
+| Inline edit | Core | `*.inline-edit` | `.cljc` | Event | W6 |
+| Command palette | Core | `*.command` | `.cljc` | Optional | W6 |
+| Date picker | Core | `*.date-picker` | `.cljc` | Optional | W6 |
+| Tree view | Core | `*.tree` | `.cljc` | Optional | W6 |
+| Stepper | Core | `*.stepper` | `.cljc` | Optional | W6 |
+| Sheet | Core | `*.sheet` | `.cljc` | Optional | W6 |
 
 ## 2. Explicit Non-Goals (Stay in Host Apps)
 
@@ -157,9 +169,19 @@ app-specific routing and MUST remain in their host repositories:
   alongside `semantic_wave3.css` and `semantic_wave4.css`.
 - *Exit gate*: PBT + `clj-kondo` + AST limits pass across all new modules.
 
-### Next Steps (P1 / P2 Backlog)
-- **P1**: `accordion`, `breadcrumb`, `avatar`, `slider` (standalone),
-  `date-picker` wrapper, `command-palette`, and `data-table` virtualized
-  rows.
-- **P2**: `stepper`, `tree-view`, `split-button`, `resizable-columns`,
-  and host-app migration guides for `easy-cv` and `cljs-threejs-discovery`.
+### Wave 6: P1 Inputs, Navigation & Rich Widgets (Shipped)
+- Inputs & display: `accordion`, `breadcrumb`, `avatar`, `slider`,
+  `tag-input`, `toggle-group`, and `inline-edit` (controlled or
+  `:rf/event`).
+- Rich widgets: `command` (`:command-palette`, via `roving`),
+  `date-picker` (pure civil-date math), `tree` (`:tree-view`, via
+  `roving`), `stepper`, and `sheet` (reusing `point-outside-rect?`).
+- Companion stylesheet `resources/cljs_components/semantic_p1.css`
+  alongside `semantic_wave3.css`, `semantic_wave4.css`, and
+  `semantic_p0.css` (`64` total skin-registered components).
+- *Exit gate*: PBT + `clj-kondo` + AST limits pass across all 35 files.
+
+### Next Steps (P2 Backlog)
+- **P2**: `data-table` virtualized rows, `split-button`,
+  `resizable-columns`, and host-app migration guides for `easy-cv` and
+  `cljs-threejs-discovery`.
