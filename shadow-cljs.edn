@@ -116,4 +116,32 @@
       cljs-components.storybook.state-sync/StateSyncPoliciesStory
       AsyncBufferDemoStory
       cljs-components.storybook.state-sync/AsyncBufferDemoStory
+      CheckboxesAndRadiosStory
+      cljs-components.storybook.p0-forms/CheckboxesAndRadiosStory
+      SwitchSettingsStory
+      cljs-components.storybook.p0-forms/SwitchSettingsStory
+      PaginationStory
+      cljs-components.storybook.p0-forms/PaginationStory
+      FileUploadStory
+      cljs-components.storybook.p0-forms/FileUploadStory
+      LoadingAndEmptyGemsStory
+      cljs-components.storybook.p0-forms/LoadingAndEmptyGemsStory
+      LayoutAndUtilityGemsStory
+      cljs-components.storybook.p0-forms/LayoutAndUtilityGemsStory
+      P0FormsSkinParityStory
+      cljs-components.storybook.p0-forms/P0FormsSkinParityStory
+      PopoverStory
+      cljs-components.storybook.p0-overlays/PopoverStory
+      DropdownMenuStory
+      cljs-components.storybook.p0-overlays/DropdownMenuStory
+      TooltipStory
+      cljs-components.storybook.p0-overlays/TooltipStory
+      ToastStory
+      cljs-components.storybook.p0-overlays/ToastStory
+      ComboboxStory
+      cljs-components.storybook.p0-overlays/ComboboxStory
+      WaveAUpgradesStory
+      cljs-components.storybook.p0-overlays/WaveAUpgradesStory
+      P0OverlaysSkinParityStory
+      cljs-components.storybook.p0-overlays/P0OverlaysSkinParityStory
       applyTheme          cljs-components.storybook.bridge/apply-theme!}}}}}}

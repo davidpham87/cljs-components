@@ -106,17 +106,32 @@ async function run() {
       { id: "data-display-cards-table--sortable-table", sel: 'th[aria-sort="ascending"]', min: 1 },
       { id: "data-display-code-edn-inspector--data-display-and-code", sel: '[data-token="keyword"]', min: 1 },
       { id: "data-display-code-edn-inspector--edn-inspector-types", sel: '[data-slot="root"]', min: 1 },
+      { id: "p0-forms-gems--checkboxes-and-radios", sel: '[role="radiogroup"]', min: 1 },
+      { id: "p0-forms-gems--switch-settings", sel: '[role="switch"]', min: 1 },
+      { id: "p0-forms-gems--pagination", sel: 'nav[aria-label="Pagination"]', min: 1 },
+      { id: "p0-forms-gems--file-upload", sel: '[data-slot="dropzone"]', min: 1 },
+      { id: "p0-forms-gems--loading-and-empty-gems", sel: '[role="status"]', min: 1 },
+      { id: "p0-forms-gems--layout-and-utility-gems", sel: '[role="separator"]', min: 1 },
+      { id: "p0-overlays-menus--popover", sel: "button[aria-controls]", min: 1 },
+      { id: "p0-overlays-menus--dropdown-menu", sel: 'button[aria-haspopup="menu"]', min: 1 },
+      { id: "p0-overlays-menus--tooltip", sel: "button", min: 1 },
+      { id: "p0-overlays-menus--toast-viewport", sel: "button", min: 2 },
+      { id: "p0-overlays-menus--combobox", sel: '[role="combobox"]', min: 1 },
+      { id: "p0-overlays-menus--wave-a-upgrades", sel: '[data-token="keyword"]', min: 1 },
+      { id: "p0-skin-parity--forms-skin-parity", sel: '[role="switch"]', min: 3 },
+      { id: "p0-skin-parity--overlays-skin-parity", sel: '[role="combobox"]', min: 3 },
       { id: "workbench-live-playground--dogfood-workbench", sel: '[data-token="keyword"]', min: 1 },
     ];
+    const root = page.locator("#storybook-root");
     for (const c of checks) {
       const storyUrl = `${url}/iframe.html?id=${c.id}&viewMode=story`;
       await page.goto(storyUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(c.sel, {
+      await root.locator(c.sel).first().waitFor({
+        state: c.state || "visible",
         timeout: 15000,
-        ...(c.state ? { state: c.state } : {}),
       });
-      const count = await page.locator(c.sel).count();
-      const text = (await page.locator("body").innerText()).trim();
+      const count = await root.locator(c.sel).count();
+      const text = (await root.innerText()).trim();
       console.log(`Story ${c.id}: ${count} ${c.sel} nodes, ${text.length} chars`);
       if (count < c.min) {
         throw new Error(`Unexpected render for ${c.id}: count=${count}`);

@@ -70,6 +70,8 @@ export const parameters = {
         "Feedback",
         "Data Display",
         ["Cards & Table", "Code & EDN Inspector"],
+        "P0",
+        ["Forms & Gems", "Overlays & Menus", "Skin Parity"],
         "Workbench",
       ],
     },
