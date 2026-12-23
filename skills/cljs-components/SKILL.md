@@ -37,8 +37,9 @@ Choose a styling mode in the host app:
 - **`:unstyled`**: Load no CSS; style `[data-slot]` and `[data-state]`.
 - **`:semantic-css`**: Include `resources/cljs_components/tokens.css` and
   `semantic.css` (which imports `semantic_wave3.css`,
-  `semantic_wave4.css`, `semantic_p0.css`, and `semantic_p1.css`; no
-  Tailwind required; 64 total skin-registered components).
+  `semantic_wave4.css`, `semantic_p0.css`, `semantic_p1.css`, and
+  `semantic_p2.css`; no Tailwind required; 73 skin-registered
+  components).
 - **`:tailwind-md3`**: Standalone — include
   `resources/cljs_components/tokens.css` and a Tailwind v4 `@source`
   directive pointing at the library's `src/` directory (no `semantic.css`
@@ -132,7 +133,7 @@ one pure `.cljc` state machine guaranteeing:
   - `rf.combobox` (`file-upload` & `tooltip` are controlled/local-only)
   - `ui.{checkbox,radio-group,switch,pagination,file-upload}`
   - `ui.{popover,menu,tooltip,toast,combobox}`
-- **Wave 6 (P1)** (`64` total skin-registered components):
+- **Wave 6 (P1)**:
   - `headless.{accordion,breadcrumb,avatar,slider,tag-input}`
   - `headless.{toggle-group,inline-edit,command,date-picker}`
   - `headless.{tree,stepper,sheet}`
@@ -142,6 +143,17 @@ one pure `.cljc` state machine guaranteeing:
   - `ui.{accordion,breadcrumb,avatar,slider,tag-input,toggle-group}`
   - `ui.{inline-edit,command,date-picker,tree,stepper,sheet}`
   - Skin keys: `:command-palette` (`command`), `:tree-view` (`tree`).
+- **Wave 7 (P2)** (`73` total skin-registered components):
+  - `headless.{virtual-list,diff,markdown,stat-kpi}`
+  - `headless.{context-menu,toolbar,scroll-area,form-controller}`
+  - `rf.{context-menu,form-controller}` (others controlled/local-only)
+  - `ui.{virtual-list,diff-viewer,markdown-view,stat-kpi}`
+  - `ui.{context-menu,toolbar,scroll-area,form-controller}`
+  - `ui.stat-kpi` exports `stat-kpi` & `chart-shell`; `markdown-view`
+    uses pure AST-to-Hiccup (`safe-href` whitelist, no raw HTML).
+  - `split-view` resizable accretion: `:split/resizable?`, `:split/pct`,
+    `:split/min-pct`, `:split/max-pct`, `rf.split-view/::set-pct`, and
+    pointer/keyboard `handle` slot via `--cc-split-pct`.
 
 ## 5. Verification Checklist
 

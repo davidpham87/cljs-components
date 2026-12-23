@@ -76,6 +76,14 @@ Abbreviations for source repos:
 | Tree view | Core | `*.tree` | `.cljc` | Optional | W6 |
 | Stepper | Core | `*.stepper` | `.cljc` | Optional | W6 |
 | Sheet | Core | `*.sheet` | `.cljc` | Optional | W6 |
+| Virtual list | Core | `*.virtual-list` | `.cljc` | No | W7 |
+| Diff viewer | Core | `*.diff` / `ui.diff-viewer` | `.cljc` | No | W7 |
+| Markdown view | Core | `*.markdown` / `ui.markdown-view` | `.cljc` | No | W7 |
+| Stat KPI / Chart | Core | `*.stat-kpi` | `.cljc` | No | W7 |
+| Context menu | Core | `*.context-menu` | `.cljc` | Optional | W7 |
+| Toolbar | Core | `*.toolbar` | `.cljc` | No | W7 |
+| Scroll area | Core | `*.scroll-area` | `.cljc` | No | W7 |
+| Form controller | Core | `*.form-controller` | `.cljc` | Optional | W7 |
 
 ## 2. Explicit Non-Goals (Stay in Host Apps)
 
@@ -181,7 +189,25 @@ app-specific routing and MUST remain in their host repositories:
   `semantic_p0.css` (`64` total skin-registered components).
 - *Exit gate*: PBT + `clj-kondo` + AST limits pass across all 35 files.
 
-### Next Steps (P2 Backlog)
-- **P2**: `data-table` virtualized rows, `split-button`,
-  `resizable-columns`, and host-app migration guides for `easy-cv` and
-  `cljs-threejs-discovery`.
+### Wave 7: P2 Data, Content & UX Primitives (Shipped)
+- Data & content: `virtual-list` (passive scroll windowing), `diff`
+  (`diff-viewer`, bounded LCS DP with lossless fallback), `markdown`
+  (`markdown-view`, pure AST-to-Hiccup + `safe-href`, no raw HTML), and
+  `stat-kpi` (`stat-kpi` + `chart-shell` accessible table toggle).
+- UX & forms: `context-menu` (reuses `headless.menu`), `toolbar`
+  (composes `headless.roving` incl. `:dir :rtl`), `scroll-area`, and
+  `form-controller` (Malli `explain`/`humanize`).
+- Accretion on `split-view`: optional `:split/resizable?`, `:split/pct`,
+  `:split/min-pct`, `:split/max-pct`, `rf.split-view/::set-pct`, and
+  pointer/keyboard `handle` slot via `--cc-split-pct`.
+- Companion stylesheet `resources/cljs_components/semantic_p2.css`
+  alongside `semantic_wave3.css`, `semantic_wave4.css`,
+  `semantic_p0.css`, and `semantic_p1.css` (`73` total skin-registered
+  components).
+- *Exit gate*: PBT + `clj-kondo` + AST limits pass across all 25 files.
+
+### Next Steps (Adoption & Polish)
+- Host-app migration guides and incremental adoption in `easy-cv`,
+  `cljs-threejs-discovery`, and `bb-web-ds-tools`.
+- Optional future primitives: `split-button` and `data-table` row
+  virtualization (built on `virtual-list`).
