@@ -72,6 +72,8 @@ export const parameters = {
         ["Cards & Table", "Code & EDN Inspector"],
         "P0",
         ["Forms & Gems", "Overlays & Menus", "Skin Parity"],
+        "P1",
+        ["Inputs & Navigation", "Widgets & Pickers", "Skin Parity"],
         "Workbench",
       ],
     },

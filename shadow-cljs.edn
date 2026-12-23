@@ -144,4 +144,30 @@
       cljs-components.storybook.p0-overlays/WaveAUpgradesStory
       P0OverlaysSkinParityStory
       cljs-components.storybook.p0-overlays/P0OverlaysSkinParityStory
+      AccordionStory
+      cljs-components.storybook.p1-inputs/AccordionStory
+      BreadcrumbAndAvatarStory
+      cljs-components.storybook.p1-inputs/BreadcrumbAndAvatarStory
+      SliderStory
+      cljs-components.storybook.p1-inputs/SliderStory
+      TagInputStory
+      cljs-components.storybook.p1-inputs/TagInputStory
+      ToggleGroupStory
+      cljs-components.storybook.p1-inputs/ToggleGroupStory
+      InlineEditStory
+      cljs-components.storybook.p1-inputs/InlineEditStory
+      P1InputsSkinParityStory
+      cljs-components.storybook.p1-inputs/P1InputsSkinParityStory
+      CommandPaletteStory
+      cljs-components.storybook.p1-widgets/CommandPaletteStory
+      DatePickerStory
+      cljs-components.storybook.p1-widgets/DatePickerStory
+      TreeViewStory
+      cljs-components.storybook.p1-widgets/TreeViewStory
+      StepperStory
+      cljs-components.storybook.p1-widgets/StepperStory
+      SheetStory
+      cljs-components.storybook.p1-widgets/SheetStory
+      P1WidgetsSkinParityStory
+      cljs-components.storybook.p1-widgets/P1WidgetsSkinParityStory
       applyTheme          cljs-components.storybook.bridge/apply-theme!}}}}}}
