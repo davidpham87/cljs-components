@@ -1,7 +1,8 @@
 (ns cljs-components.style.semantic-css
   "Built-in :semantic-css skin using .cc-* classes driven by --cc-* tokens."
   (:require [cljs-components.style.core :as style]
-            [cljs-components.style.semantic-css-p0]))
+            [cljs-components.style.semantic-css-p0]
+            [cljs-components.style.semantic-css-p1]))
 
 (defmethod style/resolve-skin [:semantic-css :surface]
   [_ _ _]

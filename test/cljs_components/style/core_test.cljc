@@ -22,6 +22,10 @@
   #{:checkbox :checkbox-group :radio-group :switch :pagination :file-upload
     :popover :dropdown-menu :tooltip :toast-viewport :toast-item :combobox})
 
+(def ^:private wave-6-p1
+  #{:accordion :breadcrumb :avatar :slider :tag-input :toggle-group
+    :inline-edit :command-palette :date-picker :tree-view :stepper :sheet})
+
 (def ^:private wave-a-slot-additions
   {:controls #{:helper}
    :alert #{:dismiss}
@@ -50,6 +54,9 @@
    :status (gen/elements [nil :idle :copied :error])
    :orientation (gen/elements [nil :horizontal :vertical])
    :toast/tone (gen/elements [nil :info :success :warning :danger])
+   :avatar/size (gen/elements [nil :xs :sm :md :lg])
+   :avatar/shape (gen/elements [nil :circle :square])
+   :avatar/status (gen/elements [nil :online :offline :busy :away])
    :overlay/stage-mode (gen/elements [nil :normal :theater :fullscreen])
    :compact? gen/boolean
    :disabled? gen/boolean
@@ -86,15 +93,16 @@
                                 :surface {})))))
 
 (deftest required-new-components-registered-test
-  (testing "all Wave A gems and Wave B P0 components exist in all 3 skins"
-    (let [expected (cset/union wave-a-gems wave-b-p0)]
+  (testing "all Wave A gems, Wave B P0, and Wave 6 P1 exist in all 3 skins"
+    (let [expected (cset/union wave-a-gems wave-b-p0 wave-6-p1)]
       (doseq [skin built-in-skins]
         (is (cset/subset? expected (registered-components skin))
             (str "Missing components in " skin))))))
 
 (deftest three-skin-exact-parity-test
-  (testing "exact 1:1 component and slot-key parity across all 3 skins"
+  (testing "exact 1:1 64-component and slot-key parity across all 3 skins"
     (let [[u s t] (map registered-components built-in-skins)]
+      (is (= 64 (count t)) "expected 64 total components")
       (is (= t s) "semantic-css vs tailwind-md3 components")
       (is (= t u) "unstyled vs tailwind-md3 components"))
     (doseq [comp-id all-components]

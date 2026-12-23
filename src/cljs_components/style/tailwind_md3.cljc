@@ -2,6 +2,7 @@
   "Built-in :tailwind-md3 skin with static Tailwind v4 utility literals."
   (:require [cljs-components.style.core :as style]
             [cljs-components.style.tailwind-md3-p0]
+            [cljs-components.style.tailwind-md3-p1]
             [cljs-components.style.tailwind-md3-wave2]
             [cljs-components.style.tailwind-md3-wave3]
             [cljs-components.style.tailwind-md3-wave4]))

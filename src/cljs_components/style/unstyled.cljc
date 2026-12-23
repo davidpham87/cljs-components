@@ -1,7 +1,8 @@
 (ns cljs-components.style.unstyled
   "Built-in :unstyled skin emitting empty classes with semantic data hooks."
   (:require [cljs-components.style.core :as style]
-            [cljs-components.style.unstyled-p0]))
+            [cljs-components.style.unstyled-p0]
+            [cljs-components.style.unstyled-p1]))
 
 (defmethod style/resolve-skin [:unstyled :surface]
   [_ _ _]
