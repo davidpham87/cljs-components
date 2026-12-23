@@ -2,7 +2,8 @@
   "Built-in :unstyled skin emitting empty classes with semantic data hooks."
   (:require [cljs-components.style.core :as style]
             [cljs-components.style.unstyled-p0]
-            [cljs-components.style.unstyled-p1]))
+            [cljs-components.style.unstyled-p1]
+            [cljs-components.style.unstyled-p2]))
 
 (defmethod style/resolve-skin [:unstyled :surface]
   [_ _ _]
@@ -112,7 +113,7 @@
 (defmethod style/resolve-skin [:unstyled :split-view]
   [_ _ _]
   {:root "" :mobile-bar "" :mobile-tab "" :desktop-bar ""
-   :mode-group "" :mode-btn "" :panes "" :pane ""})
+   :mode-group "" :mode-btn "" :panes "" :pane "" :handle ""})
 
 (defmethod style/resolve-skin [:unstyled :tabs]
   [_ _ _]

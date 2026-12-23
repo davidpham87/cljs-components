@@ -2,7 +2,8 @@
   "Built-in :semantic-css skin using .cc-* classes driven by --cc-* tokens."
   (:require [cljs-components.style.core :as style]
             [cljs-components.style.semantic-css-p0]
-            [cljs-components.style.semantic-css-p1]))
+            [cljs-components.style.semantic-css-p1]
+            [cljs-components.style.semantic-css-p2]))
 
 (defmethod style/resolve-skin [:semantic-css :surface]
   [_ _ _]
@@ -211,7 +212,8 @@
   {:root "cc-split" :mobile-bar "cc-split-mobile-bar"
    :mobile-tab "cc-split-tab" :desktop-bar "cc-split-desktop-bar"
    :mode-group "cc-split-mode-group" :mode-btn "cc-split-mode-btn"
-   :panes "cc-split-panes" :pane "cc-split-pane"})
+   :panes "cc-split-panes" :pane "cc-split-pane"
+   :handle "cc-split-handle"})
 
 (defmethod style/resolve-skin [:semantic-css :tabs]
   [_ _ _]

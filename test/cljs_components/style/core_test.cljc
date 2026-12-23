@@ -26,6 +26,10 @@
   #{:accordion :breadcrumb :avatar :slider :tag-input :toggle-group
     :inline-edit :command-palette :date-picker :tree-view :stepper :sheet})
 
+(def ^:private wave-7-p2
+  #{:virtual-list :diff-viewer :markdown-view :stat-kpi :chart-shell
+    :context-menu :toolbar :scroll-area :form-controller})
+
 (def ^:private wave-a-slot-additions
   {:controls #{:helper}
    :alert #{:dismiss}
@@ -35,7 +39,8 @@
    :nav-tabs #{:label :badge}
    :sidebar #{:icon}
    :top-bar #{:icon :label :badge}
-   :nav-drawer #{:icon :label :badge}})
+   :nav-drawer #{:icon :label :badge}
+   :split-view #{:handle}})
 
 (defn- registered-components
   [skin]
@@ -93,16 +98,16 @@
                                 :surface {})))))
 
 (deftest required-new-components-registered-test
-  (testing "all Wave A gems, Wave B P0, and Wave 6 P1 exist in all 3 skins"
-    (let [expected (cset/union wave-a-gems wave-b-p0 wave-6-p1)]
+  (testing "all Wave A, B P0, 6 P1, and 7 P2 exist in all 3 skins"
+    (let [expected (cset/union wave-a-gems wave-b-p0 wave-6-p1 wave-7-p2)]
       (doseq [skin built-in-skins]
         (is (cset/subset? expected (registered-components skin))
             (str "Missing components in " skin))))))
 
 (deftest three-skin-exact-parity-test
-  (testing "exact 1:1 64-component and slot-key parity across all 3 skins"
+  (testing "exact 1:1 73-component and slot-key parity across all 3 skins"
     (let [[u s t] (map registered-components built-in-skins)]
-      (is (= 64 (count t)) "expected 64 total components")
+      (is (= 73 (count t)) "expected 73 total components")
       (is (= t s) "semantic-css vs tailwind-md3 components")
       (is (= t u) "unstyled vs tailwind-md3 components"))
     (doseq [comp-id all-components]
