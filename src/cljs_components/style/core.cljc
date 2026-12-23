@@ -37,16 +37,27 @@
                   (or base {})
                   ov)))))
 
+(defn merge-root-class
+  "Appends root-class to the specified root-slot key (default :root)."
+  ([slots root-class]
+   (merge-root-class slots :root root-class))
+  ([slots root-slot class-str]
+   (let [target (or root-slot :root)
+         combined (join-classes (get slots target) class-str)]
+     (cond-> (or slots {})
+       (not (str/blank? combined)) (assoc target combined)))))
+
 (defn resolve-slots
-  "Resolves skin slots for props, merging :slots overrides and root :class."
-  [props component-id state]
-  (let [skin-id (or (:skin props) :unstyled)
-        mode (or (:slot-mode props) :merge)
-        base (resolve-skin skin-id component-id state)
-        merged (merge-slots base (:slots props) mode)
-        root-class (join-classes (:root merged) (:class props))]
-    (cond-> merged
-      (not (str/blank? root-class)) (assoc :root root-class))))
+  "Resolves skin slots, merging :slots overrides and root :class.
+  Optional root-slot (default :root) targets non-:root containers."
+  ([props component-id state]
+   (resolve-slots props component-id state :root))
+  ([props component-id state root-slot]
+   (let [skin-id (or (:skin props) :unstyled)
+         mode (or (:slot-mode props) :merge)
+         base (resolve-skin skin-id component-id state)
+         merged (merge-slots base (:slots props) mode)]
+     (merge-root-class merged root-slot (:class props)))))
 
 (defn slot-attrs
   "Builds Hiccup attrs with :data-slot, resolved :class, and state attrs."

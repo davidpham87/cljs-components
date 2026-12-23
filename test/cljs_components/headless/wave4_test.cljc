@@ -35,18 +35,40 @@
       (is (true? (get-in deep-b [:a :b :c :d :edn/truncated]))))))
 
 (deftest async-buffer-coalesce-test
-  (testing "coalesce-by-key replaces matching key and tracks dropped count"
+  (testing "coalesce-by-key tracks coalesced separately from dropped"
     (let [b0 (ab/init-buffer {:max-size 2 :strategy :coalesce-by-key
                               :key-fn :id})
           b1 (-> b0
                  (ab/push {:id :a :v 1})
                  (ab/push {:id :b :v 2})
-                 (ab/push {:id :a :v 3}))
+                 (ab/push {:id :a :v 3})
+                 (ab/push {:id :c :v 4}))
           {:keys [batch buffer]} (ab/drain b1)]
-      (is (= [{:id :b :v 2} {:id :a :v 3}] batch))
+      (is (= [{:id :a :v 3} {:id :c :v 4}] batch))
+      (is (= 1 (ab/coalesced-count b1)))
       (is (= 1 (ab/dropped-count b1)))
       (is (ab/empty-buffer? buffer))
       (is (ab/valid-buffer? buffer)))))
+
+(deftest controls-toggle-and-clamp-test
+  (testing "toggle attrs include role=switch and aria-checked; clamp-range-val"
+    (let [t-on (ctrl/build-toggle-attrs "t1" true {})
+          t-off (ctrl/build-toggle-attrs "t2" false {:control/disabled? true})]
+      (is (= "switch" (:role t-on)))
+      (is (true? (:aria-checked t-on)))
+      (is (false? (:aria-checked t-off)))
+      (is (true? (:disabled t-off))))
+    (is (= 10.0 (ctrl/clamp-range-val 99 {:control/min 0 :control/max 10})))
+    (is (= 0.0 (ctrl/clamp-range-val -5 {:control/min 0 :control/max 10})))
+    (is (= 50.0 (ctrl/clamp-range-val 50 {})))))
+
+(deftest overlay-adjacent-items-test
+  (testing "adjacent-item-id wraps around and build-prev-next-ids handles size"
+    (let [items [{:item/id :a} {:item/id :b} {:item/id :c}]]
+      (is (= :c (ov/adjacent-item-id items :a -1)))
+      (is (= :a (ov/adjacent-item-id items :c 1)))
+      (is (= {:prev-id :c :next-id :b} (ov/build-prev-next-ids items :a)))
+      (is (nil? (ov/build-prev-next-ids [{:item/id :only}] :only))))))
 
 (defspec range-clamp-always-within-bounds 50
   (prop/for-all [raw (gen/choose -500 500)
@@ -78,11 +100,15 @@
 
 (defspec async-buffer-respects-max-size-and-counts 50
   (prop/for-all [max-sz (gen/choose 1 10)
-                 strat (gen/elements [:drop-oldest :drop-newest])
+                 strat (gen/elements [:drop-oldest :drop-newest
+                                      :coalesce-by-key])
                  items (gen/vector gen/small-integer 0 40)]
-    (let [b0 (ab/init-buffer {:max-size max-sz :strategy strat})
+    (let [b0 (ab/init-buffer {:max-size max-sz :strategy strat
+                              :key-fn identity})
           b1 (reduce ab/push b0 items)]
       (and (ab/valid-buffer? b1)
            (<= (ab/buffer-count b1) max-sz)
            (= (count items)
-              (+ (ab/buffer-count b1) (ab/dropped-count b1)))))))
+              (+ (ab/buffer-count b1)
+                 (ab/dropped-count b1)
+                 (ab/coalesced-count b1)))))))

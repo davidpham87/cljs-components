@@ -1,6 +1,10 @@
 (ns cljs-components.headless.tabs
   "Pure .cljc WAI-ARIA tabs state machine, roving focus, and key intents."
-  (:require [malli.core :as m]))
+  (:require [cljs-components.headless.roving :as roving]
+            [malli.core :as m]))
+
+(def ^:private roving-keys
+  {:id-key :tab/id :disabled-key :tab/disabled?})
 
 (def TabItem
   "Open Malli schema for a tab definition map."
@@ -39,9 +43,7 @@
 (defn enabled-ids
   "Returns vector of non-disabled tab IDs in declaration order."
   [items]
-  (->> (or items [])
-       (remove :tab/disabled?)
-       (mapv :tab/id)))
+  (roving/enabled-ids items roving-keys))
 
 (defn init-state
   "Constructs initial tabs state, choosing first enabled tab if omitted."
@@ -80,33 +82,16 @@
 (defn next-enabled-id
   "Computes next enabled tab id with wrap-around for :next/:prev/:first/:last."
   [items current-id dir]
-  (let [ids (enabled-ids items)
-        n (count ids)]
-    (when (pos? n)
-      (let [idx (first (keep-indexed #(when (= %2 current-id) %1) ids))
-            cur (or idx 0)]
-        (case dir
-          :first (first ids)
-          :last (peek ids)
-          :next (nth ids (mod (inc cur) n))
-          :prev (nth ids (mod (dec cur) n))
-          (nth ids cur))))))
+  (case dir
+    :first (roving/first-enabled-id items roving-keys)
+    :last (roving/last-enabled-id items roving-keys)
+    :next (roving/next-enabled-id items current-id roving-keys)
+    :prev (roving/prev-enabled-id items current-id roving-keys)
+    current-id))
 
 (defn- key->dir
   [key-name orientation]
-  (if (= :vertical orientation)
-    (case key-name
-      "ArrowDown" :next
-      "ArrowUp" :prev
-      "Home" :first
-      "End" :last
-      nil)
-    (case key-name
-      "ArrowRight" :next
-      "ArrowLeft" :prev
-      "Home" :first
-      "End" :last
-      nil)))
+  (roving/key->intent key-name {:orientation (or orientation :horizontal)}))
 
 (defn- move-focus
   [state items cur dir]

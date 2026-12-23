@@ -6,22 +6,32 @@
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
+(defn- sidebar-item-body
+  [slots item]
+  [:<>
+   (when-let [ico (:nav/icon item)]
+     [:span (style/slot-attrs slots :icon {:aria-hidden "true"}) ico])
+   [:span (style/slot-attrs slots :label) (:nav/label item)]
+   (when-let [m (:nav/meta item)]
+     [:span (style/slot-attrs slots :meta) m])
+   (when-let [b (:nav/badge item)]
+     [:small (style/slot-attrs slots :badge) b])])
+
 (defn- sidebar-item
   [slots item active-id on-sel]
   (let [id (:nav/id item)
+        dis? (boolean (:nav/disabled? item))
         tag (if (:nav/href item) :a :button)
         attrs (merge (style/slot-attrs slots :link nil
                                        (nav/build-nav-link-attrs
                                         item active-id))
-                     {:on-click #(when (and on-sel
-                                            (not (:nav/disabled? item)))
-                                   (on-sel id))})]
+                     {:on-click (fn [^js e]
+                                  (if dis?
+                                    (.preventDefault e)
+                                    (when on-sel (on-sel id))))})]
     ^{:key (str id)}
     [:li (style/slot-attrs slots :item)
-     [tag attrs
-      [:span (style/slot-attrs slots :label) (:nav/label item)]
-      (when-let [b (:nav/badge item)]
-        [:small (style/slot-attrs slots :badge) b])]]))
+     [tag attrs (sidebar-item-body slots item)]]))
 
 (defn- render-sidebar
   [active-id on-sel props]

@@ -46,10 +46,10 @@
         href (:nav/href item)
         dis? (boolean (:nav/disabled? item))]
     (if href
-      (cond-> {:href href
-               :data-state (if active? "active" "inactive")}
-        active? (assoc :aria-current "page")
-        dis? (assoc :aria-disabled "true" :tab-index -1))
+      (cond-> {:data-state (if active? "active" "inactive")}
+        (not dis?) (assoc :href href)
+        dis? (assoc :role "link" :aria-disabled "true" :tab-index -1)
+        active? (assoc :aria-current "page"))
       (cond-> {:type "button"
                :disabled dis?
                :data-state (if active? "active" "inactive")}

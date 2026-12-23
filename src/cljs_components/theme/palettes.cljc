@@ -225,17 +225,47 @@
    {:theme/key :gruvbox :theme/label "Gruvbox" :theme/scheme :dark}
    {:theme/key :catppuccin :theme/label "Catppuccin" :theme/scheme :dark}])
 
+(defonce custom-palettes
+  (atom {}))
+
+(defn valid-palette?
+  "Validates a palette map against PaletteMap."
+  [palette]
+  (m/validate PaletteMap palette))
+
+(defn all-presets
+  "Returns merged map of built-in theme-presets and registered custom ones."
+  []
+  (into theme-presets (for [[k v] @custom-palettes] [k (:palette v)])))
+
+(defn register-palette!
+  "Registers a validated custom palette under theme-key.
+  Optional opts map accepts :label and :scheme (:light or :dark)."
+  ([theme-key palette]
+   (register-palette! theme-key palette {}))
+  ([theme-key palette {:keys [label scheme]}]
+   (when-not (valid-palette? palette)
+     (throw (ex-info "Invalid palette map"
+                     {:theme/key theme-key :palette palette})))
+   (swap! custom-palettes assoc theme-key
+          {:palette palette
+           :theme/label (or label (name theme-key))
+           :theme/scheme (or scheme :light)})
+   theme-key))
+
 (defn valid-theme-key?
-  "True when theme-key is :system or a built-in preset."
+  "True when theme-key is :system, built-in, or a registered custom palette."
   [theme-key]
   (or (= theme-key :system)
-      (contains? theme-presets theme-key)))
+      (contains? theme-presets theme-key)
+      (contains? @custom-palettes theme-key)))
 
 (defn theme-scheme
   "Returns :light, :dark, or :system for theme-key."
   [theme-key]
   (or (some #(when (= (:theme/key %) theme-key) (:theme/scheme %))
             theme-catalog)
+      (get-in @custom-palettes [theme-key :theme/scheme])
       :light))
 
 (defn color-scheme-value
@@ -252,13 +282,16 @@
   (cond
     (= theme-key :system) (if prefers-dark? :dark :light)
     (contains? theme-presets theme-key) theme-key
+    (contains? @custom-palettes theme-key) theme-key
     :else :light))
 
 (defn palette-by-id
   "Returns the palette map for theme-key, resolving :system."
   [theme-key prefers-dark?]
-  (get theme-presets (resolve-theme-key theme-key prefers-dark?)
-       (:light theme-presets)))
+  (let [resolved (resolve-theme-key theme-key prefers-dark?)]
+    (or (get theme-presets resolved)
+        (get-in @custom-palettes [resolved :palette])
+        (:light theme-presets))))
 
 (defn- mix-oklab
   [a pct b]
@@ -329,6 +362,22 @@
    "--cc-focus-ring" boolean
    "--cc-state-hover" (mix-oklab text 8 "transparent")})
 
+(defn- cc-status-vars
+  [{:portal.colors/keys [background background2 boolean string namespace
+                         tag uri exception]}]
+  (let [bg2 (or background2 background)
+        ok-col (or string namespace boolean)
+        warn-col (or tag uri boolean)]
+    {"--cc-input-bg" bg2
+     "--cc-error-bg" (mix-oklab bg2 86 (str exception " 14%"))
+     "--cc-info" boolean
+     "--cc-info-bg" (mix-oklab bg2 86 (str boolean " 14%"))
+     "--cc-success" ok-col
+     "--cc-success-bg" (mix-oklab bg2 86 (str ok-col " 14%"))
+     "--cc-warning" warn-col
+     "--cc-warning-bg" (mix-oklab bg2 86 (str warn-col " 14%"))
+     "--cc-ease-standard" "cubic-bezier(0.2, 0, 0, 1)"}))
+
 (defn derive-cc-vars
   "Maps a Portal-keyed palette to --cc-*, --md-*, and --syntax-* CSS vars."
   [palette]
@@ -336,9 +385,5 @@
          (md-surface-vars palette)
          (legacy-alias-vars palette)
          (cc-surface-vars palette)
-         (cc-text-vars palette)))
-
-(defn valid-palette?
-  "Validates a palette map against PaletteMap."
-  [palette]
-  (m/validate PaletteMap palette))
+         (cc-text-vars palette)
+         (cc-status-vars palette)))

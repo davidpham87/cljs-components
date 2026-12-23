@@ -9,6 +9,7 @@
    :row "flex flex-col gap-1.5"
    :label (str "flex items-center justify-between gap-2 text-xs "
                "font-semibold text-[var(--cc-text-primary)]")
+   :helper "text-xs text-[var(--cc-text-secondary)]"
    :value "font-mono text-xs font-medium text-[var(--cc-text-secondary)]"
    :range "w-full cursor-pointer accent-[var(--cc-primary)]"
    :toggle-row (str "inline-flex items-center gap-2 text-sm cursor-pointer "
@@ -54,7 +55,7 @@
 
 (defmethod style/resolve-skin [:tailwind-md3 :overlay]
   [_ _ state]
-  {:root (if (= :theater (:overlay/stage-mode state))
+  {:root (if (#{:theater :fullscreen} (:overlay/stage-mode state))
            (str "fixed inset-3 z-40 flex flex-col gap-3 overflow-auto "
                 "rounded-2xl border p-4 border-[var(--cc-border)] "
                 "bg-[var(--cc-bg-page)]")

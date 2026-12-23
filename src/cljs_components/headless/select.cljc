@@ -1,5 +1,5 @@
 (ns cljs-components.headless.select
-  "Pure .cljc option normalization, encoding, state, and ARIA for select."
+  "Pure .cljc option normalization, lossless codec, state, and ARIA for select."
   (:require [clojure.string :as str]
             [malli.core :as m]))
 
@@ -31,14 +31,17 @@
    [:select/errors [:vector :map]]])
 
 (defn encode-dom-val
-  "Encodes keywords, strings, numbers, or nil into a stable DOM value string."
+  "Type-tagged lossless DOM encoding (keeps keywords as :name / :ns/name)."
   [v]
   (cond
     (nil? v) ""
     (keyword? v) (if-let [ns-part (namespace v)]
                    (str ":" ns-part "/" (name v))
                    (str ":" (name v)))
-    :else (str v)))
+    (string? v) (str "s:" v)
+    (number? v) (str "n:" v)
+    (boolean? v) (str "b:" v)
+    :else (str "o:" v)))
 
 (defn- normalize-map-option
   [opt]
@@ -97,19 +100,32 @@
               show-err? (conj (error-id id)))]
     (when (seq ids) (str/join " " ids))))
 
+(defn- error->vec
+  [err]
+  (if (and err (not (str/blank? (str err))))
+    [{:error/code :invalid :error/message (str err)}]
+    []))
+
 (defn init-state
   "Constructs initial select state from props."
   [props]
   (let [val (:select/value props)
-        err (:select/error props)
-        errs (if (and err (not (str/blank? (str err))))
-               [{:error/code :invalid :error/message (str err)}]
-               [])]
+        errs (error->vec (:select/error props))]
     {:select/id (or (:select/id props) "cc-select")
      :select/value val
      :select/last-external val
      :select/valid? (empty? errs)
      :select/errors errs}))
+
+(defn reconcile-error
+  "Updates :select/valid? and :select/errors when external :select/error moves."
+  [state err]
+  (let [errs (error->vec err)
+        valid? (empty? errs)]
+    (if (and (= errs (:select/errors state))
+             (= valid? (:select/valid? state)))
+      state
+      (assoc state :select/valid? valid? :select/errors errs))))
 
 (defn on-change
   "Updates select state by decoding raw DOM string against options."

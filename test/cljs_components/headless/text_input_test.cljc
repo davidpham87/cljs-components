@@ -105,3 +105,44 @@
            (if (= "true" (:aria-invalid attrs))
              (str/includes? desc "a-error")
              (not (str/includes? desc "a-error")))))))
+
+(deftest tel-and-date-types-supported-test
+  (testing ":tel and :date produce matching HTML input type attrs"
+    (doseq [t [:tel :date]]
+      (let [props {:input/id (name t) :input/type t}
+            attrs (ti/build-input-attrs (ti/init-state props) props)]
+        (is (= (name t) (:type attrs)))))))
+
+(deftest initial-error-prop-test
+  (testing ":input/error seeds invalid state and touched flag on init"
+    (let [props {:input/id "e" :input/error "Already taken"}
+          st (ti/init-state props)
+          attrs (ti/build-input-attrs st props)]
+      (is (false? (:input/valid? st)))
+      (is (true? (:input/touched? st)))
+      (is (= "Already taken" (:error/message (first (:input/errors st)))))
+      (is (= "true" (:aria-invalid attrs))))))
+
+(deftest ime-pending-external-update-test
+  (testing "external update stashed during IME applies when cancelled"
+    (let [props {:input/id "ime" :input/value "old"}
+          s1 (-> (ti/init-state props)
+                 (ti/on-composition-start)
+                 (ti/reconcile-external "server-new" props))
+          r-cancel (ti/on-composition-end s1 "old" props)
+          r-commit (ti/on-composition-end s1 "日本" props)]
+      (is (= "old" (:input/draft s1)))
+      (is (true? (:input/pending-external? s1)))
+      (is (= "server-new" (get-in r-cancel [:state :input/draft])))
+      (is (not (get-in r-cancel [:state :input/pending-external?])))
+      (is (= "日本" (get-in r-commit [:state :input/draft]))))))
+
+(deftest parse-fail-cancels-pending-debounce-test
+  (testing "invalid parse cancels an earlier valid debounced commit"
+    (let [props {:input/id "num" :input/type :number :input/debounce-ms 200
+                 :input/commit-on #{:change}}
+          r1 (ti/on-change (ti/init-state props) "12" props)
+          r2 (ti/on-change (:state r1) "12x" props)]
+      (is (true? (get-in r1 [:state :input/debounce-pending?])))
+      (is (false? (get-in r2 [:state :input/debounce-pending?])))
+      (is (= [[:fx/cancel-debounce]] (:effects r2))))))

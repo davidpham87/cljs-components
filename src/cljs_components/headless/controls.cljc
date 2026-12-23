@@ -102,6 +102,14 @@
   [state]
   (assoc state :controls/params (:controls/defaults state)))
 
+(defn clamp-range-val
+  "Clamps val into [min, max] from spec (defaulting to [0, 100])."
+  [val spec]
+  (let [{:control/keys [min max]} spec
+        lo (if (some? min) min 0)
+        hi (if (some? max) max 100)]
+    (clamp-range (if (some? val) val lo) lo hi)))
+
 (defn build-range-attrs
   "Builds native <input type=range> attributes with aria-valuetext."
   [input-id val spec]
@@ -109,7 +117,7 @@
         lo (if (some? min) min 0)
         hi (if (some? max) max 100)
         st (if (some? step) step 1)
-        cur (clamp-range (if (some? val) val lo) lo hi)]
+        cur (clamp-range-val val spec)]
     {:id input-id
      :type "range"
      :min lo
@@ -120,13 +128,16 @@
      :aria-valuetext (format-range-value cur st unit)}))
 
 (defn build-toggle-attrs
-  "Builds accessible <input type=checkbox switch> attributes."
+  "Builds accessible <input type=checkbox role=switch> attributes."
   [input-id val spec]
-  {:id input-id
-   :type "checkbox"
-   :switch ""
-   :checked (boolean val)
-   :disabled (boolean (:control/disabled? spec))})
+  (let [checked? (boolean val)]
+    {:id input-id
+     :type "checkbox"
+     :role "switch"
+     :switch ""
+     :checked checked?
+     :aria-checked checked?
+     :disabled (boolean (:control/disabled? spec))}))
 
 (defn build-choice-btn-attrs
   "Builds toggle button attributes for a choice option."

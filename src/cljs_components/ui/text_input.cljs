@@ -64,11 +64,23 @@
           (.preventDefault e))))
     (rf/dispatch-sync [::rf-in/key-down rf-id ke props])))
 
+(defn- sync-textarea-height!
+  [^js el]
+  (when el
+    (set! (.-height (.-style el)) "auto")
+    (set! (.-height (.-style el)) (str (.-scrollHeight el) "px"))))
+
+(defn- maybe-grow!
+  [props ^js e]
+  (when (and (:input/auto-grow? props) (.-target e))
+    (sync-textarea-height! (.-target e))))
+
 (defn- rf-handlers
   [rf-id props]
   {:on-change (fn [^js e]
                 (let [v (.. e -target -value)]
                   (rf/dispatch-sync [::rf-in/change rf-id v props])
+                  (maybe-grow! props e)
                   (when-let [f (:on-change props)] (f v))))
    :on-comp-start #(rf/dispatch-sync [::rf-in/composition-start rf-id props])
    :on-comp-end #(rf/dispatch-sync [::rf-in/composition-end rf-id
@@ -85,6 +97,7 @@
                 (let [v (.. e -target -value)]
                   (apply-local! st-atom timer-atom props e
                                 (ti/on-change @st-atom v props))
+                  (maybe-grow! props e)
                   (when-let [f (:on-change props)] (f v))))
    :on-comp-start #(swap! st-atom ti/on-composition-start)
    :on-comp-end #(apply-local! st-atom timer-atom props %
@@ -94,17 +107,30 @@
    :on-blur #(apply-local! st-atom timer-atom props nil
                            (ti/on-blur @st-atom props))
    :on-key-down #(apply-local! st-atom timer-atom props %
-                               (ti/on-key-down @st-atom (dom-key-event %)
-                                               props))
+                   (ti/on-key-down @st-atom (dom-key-event %) props))
    :on-clear #(apply-local! st-atom timer-atom props nil
                             (ti/clear @st-atom props))
    :on-toggle-pw #(swap! st-atom ti/toggle-password)})
 
-(defn- sync-textarea-height!
-  [^js el]
-  (when el
-    (set! (.-height (.-style el)) "auto")
-    (set! (.-height (.-style el)) (str (.-scrollHeight el) "px"))))
+(def ^:private passthrough-keys
+  {:style :style :id :id :tab-index :tabIndex :tabIndex :tabIndex
+   :auto-complete :autoComplete :autoComplete :autoComplete
+   :input-mode :inputMode :inputMode :inputMode})
+
+(defn- passthrough-attrs
+  [props]
+  (reduce-kv
+   (fn [acc k v]
+     (cond
+       (nil? v) acc
+       (contains? passthrough-keys k) (assoc acc (get passthrough-keys k) v)
+       (and (keyword? k) (nil? (namespace k))
+            (or (.startsWith (name k) "data-")
+                (.startsWith (name k) "aria-")))
+       (assoc acc k v)
+       :else acc))
+   {}
+   props))
 
 (defn- compose-key-down
   [internal-fn props-fn extra-fn]
@@ -120,10 +146,11 @@
   "Builds merged input/textarea DOM attrs with IME/caret-safe handlers."
   [state props handlers slot-attrs extra]
   (let [base (ti/build-input-attrs state props)
+        pass (passthrough-attrs props)
         kd (compose-key-down (:on-key-down handlers)
                              (:on-key-down props)
                              (:on-key-down extra))]
-    (merge base slot-attrs extra
+    (merge base pass slot-attrs extra
            {:on-change (:on-change handlers)
             :on-composition-start (:on-comp-start handlers)
             :on-composition-end (:on-comp-end handlers)
@@ -131,26 +158,53 @@
             :on-blur (:on-blur handlers)
             :on-key-down kd})))
 
+(defn- rf-sub-ext-val
+  [rf-sub]
+  (when rf-sub
+    (let [res @(rf/subscribe rf-sub)]
+      (if (and (map? res) (contains? res :input/draft))
+        res
+        {:raw-val res}))))
+
+(defn- resolve-local-ext
+  [props sub-res]
+  (let [raw-sub? (and sub-res (contains? sub-res :raw-val))]
+    {:has-ext? (or (contains? props :input/value) raw-sub?)
+     :ext (if raw-sub? (:raw-val sub-res) (:input/value props))
+     :state-override (when (and sub-res (not raw-sub?)) sub-res)}))
+
+(defn- local-controller
+  [props render-fn]
+  (r/with-let [st-atom (r/atom (ti/init-state props))
+               timer-atom (atom nil)]
+    (let [sub-res (rf-sub-ext-val (:rf/sub props))
+          rf-ev (:rf/event props)
+          p (cond-> props
+              (and rf-ev (not (:on-commit props)))
+              (assoc :on-commit #(rf/dispatch (conj rf-ev %))))
+          {:keys [has-ext? ext state-override]} (resolve-local-ext p sub-res)]
+      (when has-ext?
+        (let [cur @st-atom
+              nxt (ti/reconcile-external cur ext p)]
+          (when-not (identical? cur nxt) (reset! st-atom nxt))))
+      (render-fn (or state-override @st-atom)
+                 (local-handlers st-atom timer-atom p)))
+    (finally (cancel-local-timer! timer-atom))))
+
 (defn with-input-controller
-  "Runs render-fn with [state handlers] in either Re-frame or Controlled mode."
+  "Runs render-fn with [state handlers] in Re-frame, :rf/sub, or Controlled."
   [props render-fn]
   (if-let [rf-id (:rf/id props)]
     (r/with-let [_ (rf/dispatch-sync [::rf-in/init rf-id props])]
       (when (contains? props :input/value)
         (let [ext (:input/value props)]
           (rf/dispatch-sync [::rf-in/reconcile rf-id ext props])))
-      (let [st (or @(rf/subscribe [::rf-in/state rf-id])
+      (let [st (or (when-let [s (:rf/sub props)] @(rf/subscribe s))
+                   @(rf/subscribe [::rf-in/state rf-id])
                    (ti/init-state props))]
         (render-fn st (rf-handlers rf-id props)))
       (finally (rf/dispatch [::rf-in/dispose rf-id])))
-    (r/with-let [st-atom (r/atom (ti/init-state props))
-                 timer-atom (atom nil)]
-      (when (contains? props :input/value)
-        (let [cur @st-atom
-              nxt (ti/reconcile-external cur (:input/value props) props)]
-          (when-not (identical? cur nxt) (reset! st-atom nxt))))
-      (render-fn @st-atom (local-handlers st-atom timer-atom props))
-      (finally (cancel-local-timer! timer-atom)))))
+    (local-controller props render-fn)))
 
 (defn text-input
   "Renders a bare accessible <input> in Controlled or Re-frame mode."
@@ -159,7 +213,8 @@
    props
    (fn [st handlers]
      (let [slots (style/resolve-slots props :text-input st)
-           s-attrs (style/slot-attrs slots :root (ti/build-slot-state st props))]
+           s-attrs (style/slot-attrs slots :root
+                                     (ti/build-slot-state st props))]
        [:input (make-ctrl-attrs st props handlers s-attrs nil)]))))
 
 (defn- field-header
@@ -179,7 +234,7 @@
   [st props slots handlers]
   [:<>
    (when (and (:input/clearable? props) (not (empty? (:input/draft st)))
-              (not (:input/disabled? props)))
+              (not (:input/disabled? props)) (not (:input/read-only? props)))
      [:button (style/slot-attrs slots :clear-btn nil
                                 {:type "button"
                                  :aria-label "Clear input"
@@ -237,17 +292,21 @@
   (with-input-controller props #(render-field %1 %2 props)))
 
 (defn textarea
-  "Renders a multiline IME-safe <textarea> with optional auto-grow."
+  "Renders a multiline IME-safe <textarea> with auto-grow and :input/resize."
   [props]
-  (let [ta-props (assoc props :input/type :textarea)]
+  (let [ta-props (assoc props :input/type :textarea)
+        resize (:input/resize ta-props)]
     (with-input-controller
      ta-props
      (fn [st handlers]
        (let [slots (style/resolve-slots ta-props :textarea st)
              s-attrs (style/slot-attrs slots :root
                                        (ti/build-slot-state st ta-props))
+             style-m (cond-> (or (:style ta-props) {})
+                       resize (assoc :resize (name resize)))
              extra (cond-> {}
                      (:input/rows ta-props) (assoc :rows (:input/rows ta-props))
+                     (seq style-m) (assoc :style style-m)
                      (:input/auto-grow? ta-props)
                      (assoc :ref sync-textarea-height!))]
          [:textarea (make-ctrl-attrs st ta-props handlers s-attrs extra)])))))

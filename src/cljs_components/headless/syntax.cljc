@@ -27,6 +27,7 @@
 (def ^:private edn-re
   (re-pattern
    (str "(?:;[^\\n]*)|(?:\"(?:\\\\.|[^\"\\\\])*\")|"
+        "(?:##?(?:Inf|-Inf|NaN))|"
         "(?:::?[A-Za-z0-9_*!?<>=+$&-]+(?:/[A-Za-z0-9_*!?<>=+$&-]+)?)|"
         "(?:#[A-Za-z][A-Za-z0-9_-]*)|"
         "(?:[+-]?\\d+(?:\\.\\d+)?(?:/\\d+)?(?:[eE][+-]?\\d+)?)|"
@@ -38,6 +39,38 @@
    (str "(?:\"(?:\\\\.|[^\"\\\\])*\")|"
         "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?|"
         "\\b(?:true|false|null)\\b|[\\{\\}\\[\\]]|[:,]|\\s+|[\\s\\S]")))
+
+(def ^:private tex-re
+  (re-pattern
+   (str "(?:%[^\\n]*)|(?:\\\\[A-Za-z@]+)|"
+        "(?:\"(?:\\\\.|[^\"\\\\])*\")|[\\{\\}\\[\\]]|\\s+|[\\s\\S]")))
+
+(def ^:private html-re
+  (re-pattern
+   (str "(?:<!--[\\s\\S]*?-->)|"
+        "(?:<\\/?[A-Za-z][A-Za-z0-9:-]*)|"
+        "(?:\\/?>)|"
+        "(?:\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')|"
+        "(?:[A-Za-z_:][A-Za-z0-9_.:-]*(?=\\s*=))|"
+        "[\\{\\}\\[\\];:=]|\\s+|[\\s\\S]")))
+
+(def ^:private md-re
+  (re-pattern
+   (str "(?:^#{1,6}[^\\n]*)|"
+        "(?:`[^`\\n]+`)|"
+        "(?:\\[[^\\]]+\\]\\([^)]+\\))|"
+        "(?:\\*\\*[^*\\n]+\\*\\*)|"
+        "\\s+|[\\s\\S]")))
+
+(def ^:private kv-re
+  (re-pattern
+   (str "(?:[#%][^\\n]*)|"
+        "(?:@[A-Za-z]+)|"
+        "(?:\"(?:\\\\.|[^\"\\\\])*\")|"
+        "(?:[A-Za-z0-9_./-]+(?=\\s*[:=]))|"
+        "\\b(?:true|false|null)\\b|"
+        "[+-]?\\d+(?:\\.\\d+)?|"
+        "[\\{\\}\\[\\]:=,]|\\s+|[\\s\\S]")))
 
 (def ^:private num-re
   #"[+-]?\d+(?:\.\d+)?(?:/\d+)?(?:[eE][+-]?\d+)?")
@@ -54,6 +87,22 @@
 (defmethod normalize-format :json [_] :json)
 (defmethod normalize-format :json-ld [_] :json)
 (defmethod normalize-format :json-schema [_] :json)
+(defmethod normalize-format :csl-json [_] :json)
+
+(defmethod normalize-format :latex [_] :latex)
+(defmethod normalize-format :tex [_] :latex)
+
+(defmethod normalize-format :html [_] :html)
+(defmethod normalize-format :htm [_] :html)
+
+(defmethod normalize-format :markdown [_] :markdown)
+(defmethod normalize-format :md [_] :markdown)
+
+(defmethod normalize-format :yaml [_] :yaml)
+(defmethod normalize-format :yml [_] :yaml)
+(defmethod normalize-format :text-kv [_] :yaml)
+(defmethod normalize-format :bibtex [_] :yaml)
+(defmethod normalize-format :bib [_] :yaml)
 
 (defmethod normalize-format :default [_] :plain)
 
@@ -90,6 +139,60 @@
     (re-matches num-re s) :number
     :else :plain))
 
+(defn- classify-tex
+  [s]
+  (cond
+    (str/starts-with? s "%") :comment
+    (str/starts-with? s "\\") :keyword
+    (str/starts-with? s "\"") :string
+    (contains? #{"{" "}" "[" "]"} s) :bracket
+    (str/blank? s) :whitespace
+    :else :plain))
+
+(defn- classify-html
+  [s]
+  (cond
+    (str/starts-with? s "<!--") :comment
+    (or (str/starts-with? s "<") (#{">" "/>"} s)) :tag
+    (or (str/starts-with? s "\"") (str/starts-with? s "'")) :string
+    (contains? #{"{" "}" "[" "]"} s) :bracket
+    (contains? #{";" ":" "="} s) :punctuation
+    (str/blank? s) :whitespace
+    (re-matches #"[A-Za-z_:][A-Za-z0-9_.:-]*" s) :key
+    :else :plain))
+
+(defn- classify-md
+  [s]
+  (cond
+    (str/starts-with? s "#") :keyword
+    (str/starts-with? s "`") :string
+    (str/starts-with? s "[") :tag
+    (str/starts-with? s "**") :special
+    (str/blank? s) :whitespace
+    :else :plain))
+
+(defn- classify-kv
+  [s]
+  (cond
+    (or (str/starts-with? s "#") (str/starts-with? s "%")) :comment
+    (str/starts-with? s "@") :keyword
+    (str/starts-with? s "\"") :string
+    (#{"true" "false" "null"} s) :boolean
+    (contains? #{"{" "}" "[" "]"} s) :bracket
+    (contains? #{":" "=" ","} s) :punctuation
+    (str/blank? s) :whitespace
+    (re-matches num-re s) :number
+    (re-matches #"[A-Za-z0-9_./-]+" s) :key
+    :else :plain))
+
+(defn- tokenize-src
+  [re classify-fn src]
+  (let [text (or src "")]
+    (if (empty? text)
+      []
+      (mapv (fn [chunk] {:tok/type (classify-fn chunk) :tok/text chunk})
+            (re-seq re text)))))
+
 (defmulti tokenize-format
   "Tokenizes source text losslessly by normalized format keyword."
   (fn [fmt _src]
@@ -97,11 +200,7 @@
 
 (defmethod tokenize-format :edn
   [_ src]
-  (let [text (or src "")]
-    (if (empty? text)
-      []
-      (mapv (fn [chunk] {:tok/type (classify-edn chunk) :tok/text chunk})
-            (re-seq edn-re text)))))
+  (tokenize-src edn-re classify-edn src))
 
 (defmethod tokenize-format :json
   [_ src]
@@ -113,6 +212,22 @@
               (fn [i chunk]
                 {:tok/type (classify-json chunks i chunk) :tok/text chunk})
               chunks))))))
+
+(defmethod tokenize-format :latex
+  [_ src]
+  (tokenize-src tex-re classify-tex src))
+
+(defmethod tokenize-format :html
+  [_ src]
+  (tokenize-src html-re classify-html src))
+
+(defmethod tokenize-format :markdown
+  [_ src]
+  (tokenize-src md-re classify-md src))
+
+(defmethod tokenize-format :yaml
+  [_ src]
+  (tokenize-src kv-re classify-kv src))
 
 (defmethod tokenize-format :default
   [_ src]

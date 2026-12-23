@@ -42,15 +42,54 @@
    :actions "flex items-center gap-2"
    :body "min-w-0 flex-1"})
 
-(def ^:private tw-split-slots
-  {:root (str "flex flex-col h-full w-full overflow-hidden rounded-2xl "
-              "border border-[var(--cc-border-subtle)] "
+(defmethod style/resolve-skin [:tailwind-md3 :divider]
+  [_ _ {:keys [orientation]}]
+  {:root (if (= :vertical orientation)
+           "w-px self-stretch bg-[var(--cc-border-subtle)]"
+           "m-0 border-0 border-t border-[var(--cc-border-subtle)]")})
+
+(defmethod style/resolve-skin [:tailwind-md3 :skip-link]
+  [_ _ _]
+  {:root (str "sr-only focus:not-sr-only focus:fixed focus:top-2 "
+              "focus:left-2 focus:z-50 focus:rounded-full focus:px-4 "
+              "focus:py-2 focus:text-sm focus:font-medium "
+              "focus:bg-[var(--cc-primary)] "
+              "focus:text-[var(--cc-on-primary)]")})
+
+(def ^:private split-ratio-cls
+  {:1-1 "lg:w-1/2"
+   :1-2 "lg:data-[side=left]:w-1/3 lg:data-[side=right]:w-2/3"
+   :2-1 "lg:data-[side=left]:w-2/3 lg:data-[side=right]:w-1/3"
+   :1-3 "lg:data-[side=left]:w-1/4 lg:data-[side=right]:w-3/4"})
+
+(defn- tw-split-pane
+  [{:split/keys [ratio desktop-mode]}]
+  (let [r-cls (if (= :split (or desktop-mode :split))
+                (get split-ratio-cls (or ratio :1-2)
+                     (:1-2 split-ratio-cls))
+                "")]
+    (style/join-classes
+     "min-h-0 overflow-auto p-4"
+     "data-[mobile-active=false]:hidden"
+     "lg:data-[mobile-active=false]:block"
+     "lg:data-[desktop-mode=left]:data-[side=right]:hidden"
+     "lg:data-[desktop-mode=right]:data-[side=left]:hidden"
+     "lg:data-[desktop-mode=left]:data-[side=left]:w-full"
+     "lg:data-[desktop-mode=right]:data-[side=right]:w-full"
+     "lg:data-[desktop-mode=split]:data-[side=left]:border-r"
+     "lg:data-[side=left]:border-[var(--cc-border-subtle)]"
+     r-cls)))
+
+(def ^:private tw-split-base-slots
+  {:root (str "flex flex-col h-full w-full overflow-hidden "
+              "rounded-2xl border border-[var(--cc-border-subtle)] "
               "bg-[var(--cc-bg-page)]")
-   :mobile-bar (str "flex lg:hidden gap-1 p-2 border-b "
+   :mobile-bar (str "flex lg:hidden w-full gap-1 p-2 border-b "
                     "border-[var(--cc-border-subtle)] "
                     "bg-[var(--cc-surface)]")
    :mobile-tab (str "relative flex-1 rounded-full px-3 py-1.5 text-xs "
-                    "font-medium cursor-pointer text-[var(--cc-text-secondary)] "
+                    "font-medium cursor-pointer "
+                    "text-[var(--cc-text-secondary)] "
                     "aria-selected:bg-[var(--cc-surface-high)] "
                     "aria-selected:text-[var(--cc-text-accent)] "
                     "aria-selected:after:content-[''] "
@@ -68,12 +107,11 @@
                   "text-[var(--cc-text-secondary)] "
                   "aria-pressed:bg-[var(--cc-surface-high)] "
                   "aria-pressed:text-[var(--cc-text-accent)]")
-   :panes "flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden"
-   :pane "min-h-0 overflow-auto p-4"})
+   :panes "flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden"})
 
 (defmethod style/resolve-skin [:tailwind-md3 :split-view]
-  [_ _ _]
-  tw-split-slots)
+  [_ _ state]
+  (assoc tw-split-base-slots :pane (tw-split-pane state)))
 
 (def ^:private tw-tab-link
   (str "relative flex-none inline-flex items-center gap-1.5 px-3.5 py-2.5 "
@@ -85,24 +123,55 @@
        "aria-selected:after:content-[''] aria-selected:after:absolute "
        "aria-selected:after:inset-x-0 aria-selected:after:bottom-0 "
        "aria-selected:after:border-b-[3px] "
-       "aria-selected:after:border-[var(--cc-primary)]"))
+       "aria-selected:after:border-[var(--cc-primary)] "
+       "in-data-[orientation=vertical]:aria-selected:after:inset-y-0 "
+       "in-data-[orientation=vertical]:aria-selected:after:left-auto "
+       "in-data-[orientation=vertical]:aria-selected:after:right-0 "
+       "in-data-[orientation=vertical]:aria-selected:after:border-b-0 "
+       "in-data-[orientation=vertical]:aria-selected:after:border-r-[3px]"))
+
+(def ^:private tw-tabs-slots
+  {:root (str "flex flex-col w-full "
+              "data-[orientation=vertical]:flex-row "
+              "data-[orientation=vertical]:gap-4")
+   :tablist (str "flex flex-nowrap gap-1 overflow-x-auto border-b "
+                 "border-[var(--cc-border-subtle)] "
+                 "in-data-[orientation=vertical]:flex-col "
+                 "in-data-[orientation=vertical]:border-b-0 "
+                 "in-data-[orientation=vertical]:border-r "
+                 "in-data-[orientation=vertical]:pr-2")
+   :tab-wrap "inline-flex items-center gap-0.5 flex-none"
+   :tab tw-tab-link
+   :close-btn (str "inline-flex h-5 w-5 items-center justify-center "
+                   "rounded-full text-xs text-[var(--cc-text-secondary)] "
+                   "hover:bg-[var(--cc-state-hover)] cursor-pointer")
+   :add-btn (str "ml-1 inline-flex h-7 w-7 flex-none items-center "
+                 "justify-center self-center rounded-full border text-sm "
+                 "border-[var(--cc-border-subtle)] "
+                 "text-[var(--cc-text-secondary)] "
+                 "hover:bg-[var(--cc-state-hover)] cursor-pointer")
+   :panel "flex-1 min-w-0 outline-offset-[-2px]"
+   :panel-body (str "rounded-b-2xl border border-t-0 p-4 "
+                    "border-[var(--cc-border-subtle)] "
+                    "bg-[var(--cc-surface)] "
+                    "in-data-[orientation=vertical]:rounded-2xl "
+                    "in-data-[orientation=vertical]:border-t")})
 
 (defmethod style/resolve-skin [:tailwind-md3 :tabs]
   [_ _ _]
-  {:root "flex flex-col w-full"
-   :tablist (str "flex flex-nowrap gap-1 overflow-x-auto border-b "
-                 "border-[var(--cc-border-subtle)]")
-   :tab tw-tab-link
-   :panel "outline-offset-[-2px]"
-   :panel-body (str "rounded-b-2xl border border-t-0 p-4 "
-                    "border-[var(--cc-border-subtle)] "
-                    "bg-[var(--cc-surface)]")})
+  tw-tabs-slots)
+
+(def ^:private tw-badge-pill
+  (str "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold "
+       "border-[var(--cc-border-subtle)] text-[var(--cc-text-secondary)]"))
 
 (def ^:private tw-nav-tab-link
   (str "relative flex-none inline-flex items-center gap-1.5 px-3.5 py-2.5 "
        "text-sm font-medium whitespace-nowrap no-underline cursor-pointer "
        "text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] "
        "hover:bg-[var(--cc-state-hover)] "
+       "disabled:opacity-45 disabled:cursor-not-allowed "
+       "aria-disabled:opacity-45 aria-disabled:cursor-not-allowed "
        "aria-[current=page]:text-[var(--cc-primary)] "
        "aria-[current=page]:after:content-[''] "
        "aria-[current=page]:after:absolute "
@@ -117,12 +186,16 @@
    :list (str "flex flex-nowrap gap-1 overflow-x-auto list-none m-0 p-0 "
               "border-b border-[var(--cc-border-subtle)]")
    :item ""
-   :link tw-nav-tab-link})
+   :link tw-nav-tab-link
+   :label "truncate"
+   :badge tw-badge-pill})
 
 (def ^:private tw-sidebar-link
   (str "relative flex items-center justify-between gap-2 w-full rounded-xl "
        "px-3 py-2 text-left text-sm no-underline cursor-pointer "
        "text-[var(--cc-text-primary)] hover:bg-[var(--cc-state-hover)] "
+       "disabled:opacity-45 disabled:cursor-not-allowed "
+       "aria-disabled:opacity-45 aria-disabled:cursor-not-allowed "
        "aria-[current=page]:bg-[var(--cc-surface-high)] "
        "aria-[current=page]:text-[var(--cc-text-accent)] "
        "aria-[current=page]:font-semibold "
@@ -140,10 +213,9 @@
    :list "flex flex-col gap-1 list-none m-0 p-0"
    :item ""
    :link tw-sidebar-link
-   :label "truncate"
-   :badge (str "shrink-0 rounded-full border px-2 py-0.5 text-[11px] "
-               "font-semibold border-[var(--cc-border-subtle)] "
-               "text-[var(--cc-text-secondary)]")
+   :icon "shrink-0 inline-flex items-center"
+   :label "truncate flex-1"
+   :badge tw-badge-pill
    :meta "text-xs text-[var(--cc-text-secondary)]"})
 
 (def ^:private tw-icon-btn
@@ -156,6 +228,8 @@
   (str "relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 "
        "text-sm font-medium whitespace-nowrap no-underline cursor-pointer "
        "text-[var(--cc-text-primary)] hover:bg-[var(--cc-state-hover)] "
+       "disabled:opacity-45 disabled:cursor-not-allowed "
+       "aria-disabled:opacity-45 aria-disabled:cursor-not-allowed "
        "aria-[current=page]:bg-[var(--cc-surface-high)] "
        "aria-[current=page]:text-[var(--cc-text-accent)] "
        "aria-[current=page]:font-semibold"))
@@ -165,10 +239,14 @@
   {:root (str "flex items-center gap-3 min-h-14 px-4 border-b "
               "border-[var(--cc-border-subtle)] bg-[var(--cc-surface)]")
    :menu-btn tw-icon-btn
-   :brand "font-bold tracking-tight whitespace-nowrap text-[var(--cc-text-accent)]"
+   :brand (str "font-bold tracking-tight whitespace-nowrap "
+               "text-[var(--cc-text-accent)]")
    :nav "hidden lg:flex items-center min-w-0 overflow-x-auto"
    :list "flex items-center gap-1 list-none m-0 p-0"
    :link tw-topbar-link
+   :icon "shrink-0 inline-flex items-center"
+   :label "truncate"
+   :badge tw-badge-pill
    :actions "ml-auto flex items-center gap-2 shrink-0"})
 
 (defmethod style/resolve-skin [:tailwind-md3 :nav-drawer]
@@ -186,6 +264,9 @@
    :nav "flex-1 overflow-y-auto p-3"
    :list "flex flex-col gap-1 list-none m-0 p-0"
    :link tw-sidebar-link
+   :icon "shrink-0 inline-flex items-center"
+   :label "truncate flex-1"
+   :badge tw-badge-pill
    :footer "p-3 border-t border-[var(--cc-border-subtle)]"})
 
 (defmethod style/resolve-skin [:tailwind-md3 :dialog]
@@ -203,3 +284,30 @@
    :body "px-5 py-4 overflow-y-auto"
    :footer (str "flex items-center justify-end gap-2 px-5 py-3 border-t "
                 "border-[var(--cc-border-subtle)]")})
+
+(defmethod style/resolve-skin [:tailwind-md3 :disclosure]
+  [_ _ _]
+  {:root "flex flex-col gap-2"
+   :trigger (str "inline-flex items-center gap-1.5 self-start rounded-full "
+                 "border px-3 py-1 text-xs font-medium cursor-pointer "
+                 "border-[var(--cc-border-subtle)] "
+                 "text-[var(--cc-text-primary)] "
+                 "hover:bg-[var(--cc-state-hover)]")
+   :icon "text-[10px] leading-none"
+   :panel (str "rounded-xl border p-3 border-[var(--cc-border-subtle)] "
+               "bg-[var(--cc-surface)] text-sm")})
+
+(defmethod style/resolve-skin [:tailwind-md3 :theme-switcher]
+  [_ _ _]
+  {:root (str "inline-flex items-center gap-1.5 px-2 py-1 rounded-full "
+              "border border-[var(--cc-border-subtle)] "
+              "bg-[var(--cc-surface)]")
+   :group "hidden xl:inline-flex items-center gap-1"
+   :pill (str "rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer "
+              "text-[var(--cc-text-secondary)] "
+              "hover:bg-[var(--cc-state-hover)] "
+              "aria-pressed:bg-[var(--cc-primary)] "
+              "aria-pressed:text-[var(--cc-on-primary)]")
+   :select (str "rounded-full border px-2.5 py-1 text-xs font-medium "
+                "border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] "
+                "text-[var(--cc-text-primary)] cursor-pointer")})

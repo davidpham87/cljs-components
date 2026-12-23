@@ -17,17 +17,16 @@
 
 (defn- mobile-tab-bar
   [slots state left-label right-label set-tab!]
-  [:div (style/slot-attrs slots :mobile-bar)
-   [:div {:role "tablist" :aria-label "Panel switcher"
-          :class "flex w-full gap-1"}
-    (for [[side lbl] [[:left left-label] [:right right-label]]]
-      ^{:key (name side)}
-      [:button
-       (merge (style/slot-attrs slots :mobile-tab nil
-                                (sv/build-mobile-tab-attrs state side))
-              {:on-click #(set-tab! side)
-               :on-key-down #(handle-mobile-key! state side set-tab! %)})
-       lbl])]])
+  [:div (style/slot-attrs slots :mobile-bar nil
+                          {:role "tablist" :aria-label "Panel switcher"})
+   (for [[side lbl] [[:left left-label] [:right right-label]]]
+     ^{:key (name side)}
+     [:button
+      (merge (style/slot-attrs slots :mobile-tab nil
+                               (sv/build-mobile-tab-attrs state side))
+             {:on-click #(set-tab! side)
+              :on-key-down #(handle-mobile-key! state side set-tab! %)})
+      lbl])])
 
 (defn- desktop-mode-bar
   [slots state left-label right-label set-mode!]
@@ -57,21 +56,33 @@
       [:div (style/slot-attrs slots :pane nil
                               (sv/build-pane-attrs state :right)) right]]]))
 
+(defn- fire-cb
+  [f v]
+  (when (fn? f) (f v)))
+
 (defn- split-reframe
   [rf-id props left right]
   (r/with-let [_ (rf/dispatch-sync [::rf-sv/init rf-id props])]
-    (let [st (or @(rf/subscribe [::rf-sv/state rf-id]) (sv/init-state props))
-          set-tab! #(rf/dispatch-sync [::rf-sv/set-mobile-tab rf-id % props])
-          set-mode! #(rf/dispatch-sync [::rf-sv/set-desktop-mode rf-id % props])]
+    (let [raw (or @(rf/subscribe [::rf-sv/state rf-id]) (sv/init-state props))
+          st (sv/reconcile-props raw props)
+          set-tab! #(do (rf/dispatch-sync
+                         [::rf-sv/set-mobile-tab rf-id % props])
+                        (fire-cb (:on-tab-change props) %))
+          set-mode! #(do (rf/dispatch-sync
+                          [::rf-sv/set-desktop-mode rf-id % props])
+                         (fire-cb (:on-mode-change props) %))]
       (render-split st set-tab! set-mode! props left right))
     (finally (rf/dispatch [::rf-sv/dispose rf-id]))))
 
 (defn- split-local
   [props left right]
   (r/with-let [st-atom (r/atom (sv/init-state props))]
-    (let [set-tab! #(swap! st-atom sv/set-mobile-tab %)
-          set-mode! #(swap! st-atom sv/set-desktop-mode %)]
-      (render-split @st-atom set-tab! set-mode! props left right))))
+    (let [st (sv/reconcile-props @st-atom props)
+          set-tab! #(do (swap! st-atom sv/set-mobile-tab %)
+                        (fire-cb (:on-tab-change props) %))
+          set-mode! #(do (swap! st-atom sv/set-desktop-mode %)
+                         (fire-cb (:on-mode-change props) %))]
+      (render-split st set-tab! set-mode! props left right))))
 
 (defn split-view
   "Renders an isolated two-pane split view (controlled, local, or :rf/id)."

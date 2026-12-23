@@ -76,6 +76,24 @@
     (assoc state :split/desktop-mode mode)
     state))
 
+(defn set-ratio
+  "Selects the desktop split pane ratio (:1-1, :2-1, :1-2, or :1-3)."
+  [state ratio]
+  (if (#{:1-1 :2-1 :1-2 :1-3} ratio)
+    (assoc state :split/ratio ratio)
+    state))
+
+(defn reconcile-props
+  "Overlays explicit controlled :split/* props onto state."
+  [state props]
+  (cond-> state
+    (contains? props :split/ratio)
+    (set-ratio (:split/ratio props))
+    (contains? props :split/desktop-mode)
+    (set-desktop-mode (:split/desktop-mode props))
+    (contains? props :split/mobile-tab)
+    (set-mobile-tab (:split/mobile-tab props))))
+
 (defn mobile-tab-key-intent
   "Maps keyboard key name on a mobile split tab to next side or nil."
   [current-side key-name]

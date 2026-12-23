@@ -67,11 +67,21 @@
   (let [base {:db (assoc-in db (instance-path id) state)}]
     (reduce #(apply-effect id props %1 %2) base effects)))
 
+(defn- dom-id-for
+  [id]
+  (cond
+    (keyword? id) (if-let [ns-part (namespace id)]
+                    (str ns-part "-" (name id))
+                    (name id))
+    (string? id) id
+    :else (str id)))
+
 (defn- ensure-state
   [db id props]
   (or (get-in db (instance-path id))
-      (ti/init-state (assoc props :input/id (or (:input/id props)
-                                               (str (name id)))))))
+      (ti/init-state (assoc props
+                            :input/id (or (:input/id props)
+                                          (dom-id-for id))))))
 
 (rf/reg-event-db
  ::init
@@ -82,7 +92,7 @@
        (assoc-in db path
                  (ti/init-state (assoc props
                                        :input/id (or (:input/id props)
-                                                     (str id)))))))))
+                                                     (dom-id-for id)))))))))
 
 (rf/reg-event-fx
  ::change

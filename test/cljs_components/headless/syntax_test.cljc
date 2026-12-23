@@ -24,16 +24,31 @@
     (is (= 3 (syntax/line-count "a\nb\n")))))
 
 (defspec tokenize-lossless-round-trip 50
-  (prop/for-all [fmt (gen/elements [:edn :json :plain])
+  (prop/for-all [fmt (gen/elements [:edn :json :plain :latex
+                                    :html :markdown :yaml])
                  src gen/string-ascii]
     (let [tokens (syntax/tokenize fmt src)]
       (and (syntax/valid-tokens? tokens)
            (= src (apply str (map :tok/text tokens)))))))
 
+(deftest edn-symbolic-values-test
+  (testing "EDN ##Inf, ##-Inf, and ##NaN tokenize as :tag"
+    (let [tokens (syntax/tokenize :edn "[##Inf ##-Inf ##NaN]")
+          tags (set (map :tok/text (filter #(= :tag (:tok/type %)) tokens)))]
+      (is (syntax/valid-tokens? tokens))
+      (is (= #{"##Inf" "##-Inf" "##NaN"} tags)))))
+
 (deftest normalize-format-open-multimethod-test
   (testing "aliases map cleanly and custom dialects extend via accretion"
     (is (= :edn (syntax/normalize-format :cljs)))
     (is (= :json (syntax/normalize-format :json-ld)))
+    (is (= :json (syntax/normalize-format :csl-json)))
+    (is (= :latex (syntax/normalize-format :tex)))
+    (is (= :html (syntax/normalize-format :htm)))
+    (is (= :markdown (syntax/normalize-format :md)))
+    (is (= :yaml (syntax/normalize-format :text-kv)))
+    (is (= :yaml (syntax/normalize-format :yml)))
+    (is (= :yaml (syntax/normalize-format :bibtex)))
     (is (= :plain (syntax/normalize-format :unknown-fmt)))
     (defmethod syntax/normalize-format :x-toy-fmt [_] :x-toy)
     (defmethod syntax/tokenize-format :x-toy [_ src]

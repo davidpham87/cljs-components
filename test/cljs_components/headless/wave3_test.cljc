@@ -84,3 +84,33 @@
     (let [rect {:left 10 :right 90 :top 20 :bottom 80}
           inside? (and (<= 10 x 90) (<= 20 y 80))]
       (= (not inside?) (dlg/point-outside-rect? x y rect)))))
+
+(deftest split-view-set-ratio-and-reconcile-test
+  (testing "set-ratio ignores invalid values; reconcile-props overlays keys"
+    (let [s0 (sv/init-state {:split/id "s2" :split/ratio :1-2})
+          s1 (sv/set-ratio s0 :2-1)
+          s2 (sv/set-ratio s1 :bogus)
+          s3 (sv/reconcile-props s2 {:split/ratio :1-3
+                                     :split/desktop-mode :right
+                                     :split/mobile-tab :right})]
+      (is (= :2-1 (:split/ratio s1)))
+      (is (= :2-1 (:split/ratio s2)))
+      (is (= :1-3 (:split/ratio s3)))
+      (is (= :right (:split/desktop-mode s3)))
+      (is (= :right (:split/mobile-tab s3)))
+      (is (sv/valid-state? s3)))))
+
+(deftest dialog-role-and-disabled-nav-test
+  (testing "dialog emits :role only when specified; disabled link omits href"
+    (let [ds0 (dlg/init-state {:dialog/id "ad1"})
+          a-attrs (dlg/build-dialog-attrs ds0 {:dialog/role :alertdialog
+                                               :dialog/closedby :none})
+          dis-link (nav/build-nav-link-attrs
+                    {:nav/id :old :nav/href "/old" :nav/disabled? true} :home)]
+      (is (= "alertdialog" (:role a-attrs)))
+      (is (= "none" (:closedby a-attrs)))
+      (is (not (contains? dis-link :href)))
+      (is (= "link" (:role dis-link)))
+      (is (= "true" (:aria-disabled dis-link)))
+      (is (= -1 (:tab-index dis-link))))))
+

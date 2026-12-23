@@ -11,7 +11,8 @@
 
 (def InputType
   "Supported logical input types for the unified text input family."
-  [:enum :text :search :email :url :password :number :textarea :code])
+  [:enum :text :search :email :url :tel :date :password :number
+   :textarea :code])
 
 (def TextInputProps
   "Open Malli schema for text input configuration props."
@@ -160,16 +161,17 @@
 (defn init-state
   "Constructs the initial headless state map from props."
   [props]
-  (let [val (:input/value props)]
+  (let [val (:input/value props)
+        init-errs (normalize-errors (:input/error props))]
     {:input/id (or (:input/id props) "cc-input")
      :input/draft (format-value val props)
      :input/value val
      :input/committed-value val
      :input/last-external val
      :input/focused? false :input/composing? false
-     :input/touched? false :input/dirty? false
+     :input/touched? (boolean (seq init-errs)) :input/dirty? false
      :input/password-shown? false :input/parse-error nil
-     :input/errors [] :input/valid? true
+     :input/errors init-errs :input/valid? (empty? init-errs)
      :input/debounce-pending? false
      :input/disabled? (boolean (:input/disabled? props))
      :input/read-only? (boolean (:input/read-only? props))}))
@@ -183,7 +185,11 @@
   [state parsed props]
   (let [commit-on (or (:input/commit-on props) #{:change})
         ms (or (:input/debounce-ms props) 0)]
-    (if (and (contains? commit-on :change) (:ok parsed))
+    (cond
+      (and (not (:ok parsed)) (:input/debounce-pending? state))
+      {:state (assoc state :input/debounce-pending? false)
+       :effects [[:fx/cancel-debounce]]}
+      (and (contains? commit-on :change) (:ok parsed))
       (if (pos? ms)
         {:state (assoc state :input/debounce-pending? true)
          :effects [[:fx/schedule-debounce ms (:value parsed)]]}
@@ -192,21 +198,31 @@
                        :input/dirty? false
                        :input/debounce-pending? false)
          :effects [[:fx/emit-commit (:value parsed)]]})
-      {:state state :effects []})))
+      :else {:state state :effects []})))
+
+(defn- apply-external
+  [state ext-val props]
+  (-> state
+      (dissoc :input/pending-external :input/pending-external?
+              :input/pre-comp-draft)
+      (assoc :input/draft (format-value ext-val props)
+             :input/value ext-val
+             :input/committed-value ext-val
+             :input/last-external ext-val
+             :input/dirty? false
+             :input/parse-error nil)))
 
 (defn reconcile-external
   "Cursor-safe sync when an external :input/value prop changes."
   [state ext-val props]
   (cond
     (= ext-val (:input/last-external state)) state
-    (:input/composing? state) (assoc state :input/last-external ext-val)
-    :else (assoc state
-                 :input/draft (format-value ext-val props)
-                 :input/value ext-val
-                 :input/committed-value ext-val
-                 :input/last-external ext-val
-                 :input/dirty? false
-                 :input/parse-error nil)))
+    (:input/composing? state)
+    (assoc state
+           :input/last-external ext-val
+           :input/pending-external ext-val
+           :input/pending-external? true)
+    :else (apply-external state ext-val props)))
 
 (defn on-change
   "Handles a raw text change, gating parse/validate/commit during IME."
@@ -231,12 +247,24 @@
 (defn on-composition-start
   "Marks the input as actively composing via an IME."
   [state]
-  (assoc state :input/composing? true))
+  (assoc state
+         :input/composing? true
+         :input/pre-comp-draft (:input/draft state)))
 
 (defn on-composition-end
-  "Completes IME composition and flushes change handling once."
+  "Completes IME composition and flushes change handling or pending external."
   [state raw props]
-  (on-change (assoc state :input/composing? false) raw props))
+  (let [raw-str (or raw "")
+        pre (:input/pre-comp-draft state)
+        pending? (:input/pending-external? state)
+        ext (:input/pending-external state)
+        base (dissoc state :input/pending-external :input/pending-external?
+                     :input/pre-comp-draft)
+        s0 (assoc base :input/composing? false)]
+    (if (and pending? (not (:input/dirty? state))
+             (or (str/blank? raw-str) (= raw-str pre)))
+      {:state (apply-external s0 ext props) :effects []}
+      (on-change s0 raw-str props))))
 
 (defn on-focus
   "Marks the input as focused."

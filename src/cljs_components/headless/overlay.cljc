@@ -67,6 +67,13 @@
                     0)]
         (:item/id (nth items (mod (+ idx delta) n)))))))
 
+(defn build-prev-next-ids
+  "Returns {:prev-id :next-id} when items has 2+ entries, else nil."
+  [items cur-id]
+  (when (> (count items) 1)
+    {:prev-id (adjacent-item-id items cur-id -1)
+     :next-id (adjacent-item-id items cur-id 1)}))
+
 (defn build-controls-trigger-attrs
   "Builds ARIA attrs for the overlay Controls drawer toggle button."
   [state]

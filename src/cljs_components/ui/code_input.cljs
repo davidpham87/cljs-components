@@ -49,8 +49,11 @@
      ^{:key n} [:div n])])
 
 (defn- code-toolbar
-  [fmt lines expanded? on-toggle on-apply apply-label slots]
-  [:div (style/slot-attrs slots :toolbar {:role "toolbar"})
+  [fmt lines expanded? on-toggle on-apply apply-label toolbar-label slots]
+  [:div (style/slot-attrs slots :toolbar
+                          {:role "toolbar"
+                           :aria-label (or toolbar-label
+                                           "Code editor actions")})
    [:span (style/slot-attrs slots :format-label)
     (str (str/upper-case (name (or fmt :edn))) " · " lines " lines")]
    [:div (style/slot-attrs slots :actions)
@@ -67,11 +70,14 @@
 (defn- diagnostics-bar
   [diagnostics slots]
   (when (some? diagnostics)
-    [:div (style/slot-attrs slots :diagnostics)
+    [:div (style/slot-attrs slots :diagnostics {:aria-live "polite"})
      (if (seq diagnostics)
-       (for [[idx {:diag/keys [line message]}] (map-indexed vector diagnostics)]
+       (for [[idx {:diag/keys [line severity message]}]
+             (map-indexed vector diagnostics)]
          ^{:key idx}
-         [:span (style/slot-attrs slots :diag-item)
+         [:span (style/slot-attrs
+                 slots :diag-item
+                 {:data-severity (name (or severity :error))})
           (str (when line (str "L" line " ")) message)])
        [:span (style/slot-attrs slots :diag-ok) "OK: Valid"])]))
 
@@ -89,22 +95,29 @@
     [highlight-layer fmt draft tokenizer slots]
     [:textarea ta-attrs]]])
 
+(defn- overlay-ta-attrs
+  [st props handlers slots s-state fmt]
+  (let [aria-lbl (or (:input/aria-label props)
+                     (str (str/upper-case (name fmt)) " code editor"))
+        ta-extra {:spellCheck false :autoCorrect "off"
+                  :autoCapitalize "none" :aria-label aria-lbl}]
+    (ui-in/make-ctrl-attrs
+     st props handlers (style/slot-attrs slots :input s-state) ta-extra)))
+
 (defn- render-overlay-body
   [st handlers props exp?]
   (let [{:code/keys [format tokenizer show-gutter? diagnostics on-apply
-                     apply-label]} props
+                     apply-label toolbar-label]} props
+        fmt (or format :edn)
         slots (style/resolve-slots props :code-input st)
         s-state (ti/build-slot-state st props)
         draft (:input/draft st)
         wrap-style (when-not @exp? {:maxHeight "16rem"})
-        ta-extra {:spellCheck false :autoCorrect "off" :autoCapitalize "none"}
-        ta-attrs (ui-in/make-ctrl-attrs
-                  st props handlers (style/slot-attrs slots :input s-state)
-                  ta-extra)]
+        ta-attrs (overlay-ta-attrs st props handlers slots s-state fmt)]
     [:div (style/slot-attrs slots :root s-state)
-     [code-toolbar (or format :edn) (syntax/line-count draft) @exp?
-      #(swap! exp? not) on-apply apply-label slots]
-     [overlay-editor-pane (or format :edn) draft tokenizer slots
+     [code-toolbar fmt (syntax/line-count draft) @exp?
+      #(swap! exp? not) on-apply apply-label toolbar-label slots]
+     [overlay-editor-pane fmt draft tokenizer slots
       wrap-style ta-attrs show-gutter?]
      [diagnostics-bar diagnostics slots]]))
 

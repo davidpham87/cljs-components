@@ -48,14 +48,16 @@
           :dialog/return-value (str (or return-value "")))))
 
 (defn build-dialog-attrs
-  "Builds native <dialog> attributes without redundant role or aria-modal."
+  "Builds native <dialog> attributes; emits :role only when specified."
   [state props]
   (let [id (:dialog/id state)
         closedby (:dialog/closedby props)
+        role (:dialog/role props)
         has-title? (some? (:dialog/title props))
         has-desc? (some? (:dialog/description props))]
     (cond-> {:id id
              :data-state (if (:dialog/open? state) "open" "closed")}
+      role (assoc :role (name role))
       has-title? (assoc :aria-labelledby (title-id id))
       (and (not has-title?) (:dialog/aria-label props))
       (assoc :aria-label (:dialog/aria-label props))

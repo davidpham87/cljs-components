@@ -6,6 +6,11 @@
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
+(def ^:private card-keys
+  [:card/id :card/title :card/default-expanded? :card/expanded?
+   :card/disabled? :card/heading-level :on-toggle :rf/id
+   :skin :slots :slot-mode :class])
+
 (defn card
   "Renders a static surface card container."
   [props & children]
@@ -19,14 +24,16 @@
   [st on-toggle props children]
   (let [slots (style/resolve-slots props :card st)
         s-state (h-card/build-slot-state st)
+        heading-tag (or (:card/heading-level props) :h3)
+        extras (apply dissoc props card-keys)
         trig-attrs (merge (style/slot-attrs slots :trigger s-state)
                           (h-card/build-trigger-attrs st props)
                           {:on-click on-toggle})
         panel-attrs (merge (style/slot-attrs slots :body s-state)
                            (h-card/build-panel-attrs st))
         icon-txt (if (:card/expanded? st) "v" ">")]
-    [:section (style/slot-attrs slots :root s-state)
-     [:h3 (style/slot-attrs slots :heading)
+    [:section (style/slot-attrs slots :root s-state extras)
+     [heading-tag (style/slot-attrs slots :heading)
       [:button trig-attrs
        [:span (:card/title props)]
        [:span (style/slot-attrs slots :icon {:aria-hidden "true"}) icon-txt]]]
