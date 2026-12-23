@@ -1,5 +1,8 @@
 import React from "react";
-import { TopBarAndDrawerStory } from "../target/storybook-cljs/stories.js";
+import {
+  TopBarAndDrawerStory,
+  TopBarModesStory,
+} from "../target/storybook-cljs/stories.js";
 
 export default {
   title: "Navigation/Top Bar & Drawer",
@@ -12,4 +15,41 @@ export default {
   },
 };
 
-export const TopBarAndDrawer = {};
+export const TopBarAndDrawer = {
+  parameters: {
+    docs: {
+      description: {
+        story: [
+          "Top bar + integrated and standalone native <dialog> drawer:",
+          "```clojure",
+          "[nav-ui/top-bar",
+          " {:nav/id \"app-nav\" :nav/brand \"App\"",
+          "  :nav/items items :nav/active-id @active",
+          "  :nav/actions action-btn :on-select #(reset! active %)}]",
+          "[nav-ui/nav-drawer",
+          " {:state {:nav/id \"d\" :nav/drawer-open? @open?}",
+          "  :items items :on-select sel :on-close #(reset! open? false)}]",
+          "```",
+        ].join("\n"),
+      },
+    },
+  },
+};
+
+export const TopBarReframeAndParity = {
+  render: (args) => <TopBarModesStory {...args} />,
+  parameters: {
+    docs: {
+      description: {
+        story: [
+          "Re-frame :rf/id top bar with external drawer dispatch",
+          "plus 3-skin parity preview:",
+          "```clojure",
+          "(rf/dispatch [::rf-nav/set-drawer-open :app-nav true {}])",
+          "[nav-ui/top-bar {:rf/id :app-nav :nav/items items}]",
+          "```",
+        ].join("\n"),
+      },
+    },
+  },
+};

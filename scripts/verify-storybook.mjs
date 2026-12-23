@@ -81,20 +81,40 @@ async function run() {
     });
     const checks = [
       { id: "foundation-theme-skins--skin-comparison", sel: '[data-slot="root"]', min: 3 },
+      { id: "foundation-theme-skins--all-palettes-grid", sel: "article", min: 12 },
+      { id: "foundation-theme-skins--custom-skin-registration", sel: '[data-slot="root"]', min: 1 },
+      { id: "actions-buttons--buttons-and-badges", sel: "button", min: 4 },
+      { id: "actions-buttons--actions-skin-parity", sel: "button", min: 3 },
       { id: "inputs-text-inputs--skin-parity-comparison", sel: '[data-slot="root"]', min: 3 },
+      { id: "inputs-text-inputs--text-field-all-types", sel: "input", min: 3 },
       { id: "inputs-code-editor--code-input-edn", sel: '[data-slot="root"]', min: 1 },
-      { id: "data-display-cards-table--sortable-table", sel: 'th[aria-sort="ascending"]', min: 1 },
-      { id: "feedback-alerts-progress--feedback-skin-parity", sel: '[data-slot="root"]', min: 9 },
+      { id: "inputs-code-editor--code-input-diagnostics", sel: '[data-slot="diagnostics"]', min: 1 },
+      { id: "inputs-form-controls--select-and-form", sel: "select", min: 1 },
+      { id: "inputs-form-controls--controls-skin-parity", sel: 'input[type="range"]', min: 3 },
+      { id: "inputs-state-sync-demo--state-sync-demo", sel: "#sb-sync-rf-input", min: 1 },
+      { id: "inputs-state-sync-demo--async-buffer-demo", sel: "button", min: 2 },
       { id: "navigation-tabs-nav-tabs--tabs-and-nav-tabs", sel: '[role="tab"][aria-selected="true"]', min: 1 },
       { id: "navigation-tabs-nav-tabs--tabs-skin-parity", sel: '[role="tablist"]', min: 3 },
+      { id: "navigation-sidebar--sidebar", sel: "nav", min: 1 },
+      { id: "navigation-top-bar-drawer--top-bar-and-drawer", sel: 'header[data-slot="root"]', min: 1 },
+      { id: "layout-containers-headers--layout-primitives", sel: '[data-slot="grid"]', min: 1 },
+      { id: "layout-split-view--split-view", sel: '[data-slot="pane"]', min: 2 },
+      { id: "layout-fullscreen-overlay--fullscreen-overlay", sel: '[data-stage-mode="normal"]', min: 1 },
+      { id: "overlays-modal-dialog--modal-dialog", sel: 'dialog[data-slot="dialog"]', min: 1, state: "attached" },
+      { id: "feedback-alerts-progress--feedback-skin-parity", sel: '[data-slot="root"]', min: 9 },
+      { id: "data-display-cards-table--cards-and-collapsible", sel: '[data-slot="root"]', min: 2 },
+      { id: "data-display-cards-table--sortable-table", sel: 'th[aria-sort="ascending"]', min: 1 },
+      { id: "data-display-code-edn-inspector--data-display-and-code", sel: '[data-token="keyword"]', min: 1 },
+      { id: "data-display-code-edn-inspector--edn-inspector-types", sel: '[data-slot="root"]', min: 1 },
       { id: "workbench-live-playground--dogfood-workbench", sel: '[data-token="keyword"]', min: 1 },
-      { id: "inputs-form-controls--controls-skin-parity", sel: 'input[type="range"]', min: 3 },
-      { id: "inputs-state-sync-demo--state-sync-demo", sel: '#sb-sync-rf-input', min: 1 },
     ];
     for (const c of checks) {
       const storyUrl = `${url}/iframe.html?id=${c.id}&viewMode=story`;
       await page.goto(storyUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(c.sel, { timeout: 15000 });
+      await page.waitForSelector(c.sel, {
+        timeout: 15000,
+        ...(c.state ? { state: c.state } : {}),
+      });
       const count = await page.locator(c.sel).count();
       const text = (await page.locator("body").innerText()).trim();
       console.log(`Story ${c.id}: ${count} ${c.sel} nodes, ${text.length} chars`);
