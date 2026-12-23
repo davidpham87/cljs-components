@@ -29,3 +29,19 @@
     (let [tokens (syntax/tokenize fmt src)]
       (and (syntax/valid-tokens? tokens)
            (= src (apply str (map :tok/text tokens)))))))
+
+(deftest normalize-format-open-multimethod-test
+  (testing "aliases map cleanly and custom dialects extend via accretion"
+    (is (= :edn (syntax/normalize-format :cljs)))
+    (is (= :json (syntax/normalize-format :json-ld)))
+    (is (= :plain (syntax/normalize-format :unknown-fmt)))
+    (defmethod syntax/normalize-format :x-toy-fmt [_] :x-toy)
+    (defmethod syntax/tokenize-format :x-toy [_ src]
+      [{:tok/type :special :tok/text (or src "")}])
+    (try
+      (is (= :x-toy (syntax/normalize-format :x-toy-fmt)))
+      (is (= [{:tok/type :special :tok/text "ok"}]
+             (syntax/tokenize :x-toy-fmt "ok")))
+      (finally
+        (remove-method syntax/normalize-format :x-toy-fmt)
+        (remove-method syntax/tokenize-format :x-toy)))))

@@ -92,6 +92,12 @@ one pure `.cljc` state machine guaranteeing:
   `:input/value` (parsed domain value) and `:input/committed-value`.
 - **Policy-driven timing**: `:input/commit-on` (`#{:change :blur :enter
   :mod-enter}`), `:input/debounce-ms`, and `:input/validate-on`.
+- **Keydown composition**: caller `:on-key-down` runs before internal
+  IME-safe handling; calling `.preventDefault` intercepts internal commit
+  or clear without overwriting the controller hook.
+- **Open syntax dialects**: `syntax/normalize-format` and
+  `syntax/tokenize-format` are both multimethods so host apps register
+  extra dialects via `defmethod` without modifying core.
 - **ARIA linkage**: Deterministic IDs connecting `<label for>`, `<input>`,
   helper text, and `role="alert"` error messages via `:aria-describedby`.
 - **Wave 1 namespaces**: `cljs-components.headless.text-input`,

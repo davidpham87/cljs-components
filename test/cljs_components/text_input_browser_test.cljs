@@ -164,3 +164,26 @@
           (is (= ":ok" (.-textContent kw)))
           (is (some? gut))
           (is (str/includes? (.-value ta) "{:ok true}")))))))
+
+(deftest on-key-down-composition-test
+  (testing "caller :on-key-down intercepts Cmd/Ctrl+Enter without dropping Enter commit"
+    (let [{:keys [el root]} (ensure-mount!)
+          seen (atom [])
+          commits (atom [])
+          on-kd (fn [^js e]
+                  (swap! seen conj [(.-key e) (.-ctrlKey e)])
+                  (when (and (= "Enter" (.-key e)) (.-ctrlKey e))
+                    (.preventDefault e)))]
+      (render-sync! root [ui/textarea {:input/id "kd-ta"
+                                       :input/value "draft"
+                                       :input/commit-on #{:enter}
+                                       :on-key-down on-kd
+                                       :on-commit #(swap! commits conj %)
+                                       :skin :unstyled}])
+      (let [ta (.querySelector el "#kd-ta")]
+        (dispatch-key! ta "Enter" {:ctrlKey true})
+        (is (= [["Enter" true]] @seen))
+        (is (empty? @commits))
+        (dispatch-key! ta "Enter" {})
+        (is (= [["Enter" true] ["Enter" false]] @seen))
+        (is (= ["draft"] @commits))))))

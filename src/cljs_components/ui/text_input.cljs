@@ -106,17 +106,30 @@
     (set! (.-height (.-style el)) "auto")
     (set! (.-height (.-style el)) (str (.-scrollHeight el) "px"))))
 
+(defn- compose-key-down
+  [internal-fn props-fn extra-fn]
+  (let [user-fns (vec (distinct (remove nil? [extra-fn props-fn])))]
+    (if (seq user-fns)
+      (fn [^js e]
+        (doseq [f user-fns] (f e))
+        (when (and internal-fn (not (.-defaultPrevented e)))
+          (internal-fn e)))
+      internal-fn)))
+
 (defn make-ctrl-attrs
   "Builds merged input/textarea DOM attrs with IME/caret-safe handlers."
   [state props handlers slot-attrs extra]
-  (let [base (ti/build-input-attrs state props)]
+  (let [base (ti/build-input-attrs state props)
+        kd (compose-key-down (:on-key-down handlers)
+                             (:on-key-down props)
+                             (:on-key-down extra))]
     (merge base slot-attrs extra
            {:on-change (:on-change handlers)
             :on-composition-start (:on-comp-start handlers)
             :on-composition-end (:on-comp-end handlers)
             :on-focus (:on-focus handlers)
             :on-blur (:on-blur handlers)
-            :on-key-down (:on-key-down handlers)})))
+            :on-key-down kd})))
 
 (defn with-input-controller
   "Runs render-fn with [state handlers] in either Re-frame or Controlled mode."

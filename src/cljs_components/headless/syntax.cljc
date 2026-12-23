@@ -42,13 +42,20 @@
 (def ^:private num-re
   #"[+-]?\d+(?:\.\d+)?(?:/\d+)?(?:[eE][+-]?\d+)?")
 
-(defn normalize-format
+(defmulti normalize-format
   "Normalizes syntax format keywords to registered tokenizer dialects."
-  [fmt]
-  (case fmt
-    (:edn :clojure :clj :cljs) :edn
-    (:json :json-ld :json-schema) :json
-    :plain))
+  identity)
+
+(defmethod normalize-format :edn [_] :edn)
+(defmethod normalize-format :clojure [_] :edn)
+(defmethod normalize-format :clj [_] :edn)
+(defmethod normalize-format :cljs [_] :edn)
+
+(defmethod normalize-format :json [_] :json)
+(defmethod normalize-format :json-ld [_] :json)
+(defmethod normalize-format :json-schema [_] :json)
+
+(defmethod normalize-format :default [_] :plain)
 
 (defn- classify-edn
   [s]
