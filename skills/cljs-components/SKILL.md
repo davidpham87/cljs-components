@@ -35,28 +35,32 @@ io.github.davidpham87/cljs-components
 Choose a styling mode in the host app:
 
 - **`:unstyled`**: Load no CSS; style `[data-slot]` and `[data-state]`.
-- **`:semantic-css`**: Include `tokens.css` and `semantic.css` (no
-  Tailwind required).
-- **`:tailwind-md3`**: Include `tokens.css` and add a Tailwind v4
-  `@source` directive pointing at the library's `src/` directory.
+- **`:semantic-css`**: Include `resources/cljs_components/tokens.css` and
+  `semantic.css` (which imports `semantic_wave3.css`,
+  `semantic_wave4.css`, and `semantic_p0.css`; no Tailwind required).
+- **`:tailwind-md3`**: Standalone — include
+  `resources/cljs_components/tokens.css` and a Tailwind v4 `@source`
+  directive pointing at the library's `src/` directory (no `semantic.css`
+  needed; zero `.cc-*` class leaks).
 
 ## 2. Four-Layer Architecture Rules
 
 1. **Headless (`headless/*.cljc`)**: Pure state machines, Malli open-map
    schemas, keyboard intents, ARIA attrs. Zero DOM, Reagent, Re-frame, or
-   CSS imports.
+   CSS imports. Shared roving focus lives in `headless.roving`.
 2. **Re-frame (`rf/*.cljs`)**: Opt-in isolated slices keyed under
    `[:cljs-components/state instance-id]`. Effects strictly in `reg-fx`.
 3. **Style (`style/*.cljc`, `theme.cljs`)**: Open multimethod
    `resolve-skin` returning `{:slot "static classes"}`. Tailwind v4 class
    names MUST be complete static string literals.
 4. **UI (`ui/*.cljs`)**: Thin Reagent adapters combining headless attrs,
-   resolved slots, and minimal browser lifecycle shims.
+   resolved slots, and minimal browser lifecycle shims (`util.dom`).
 
-Every component supports BOTH:
-- **Controlled Mode**: `:value` + `:on-change` (no Re-frame required).
-- **Re-frame Mode**: `:rf/id` (isolated) or explicit `:rf/sub` /
-  `:rf/event` vectors.
+Every stateful component supports **Controlled Mode** (`:value` +
+`:on-change`, no Re-frame required) and **Re-frame Mode** (`:rf/id`
+isolated slice). Custom `:rf/sub` (raw value or state map) is implemented
+on `text-input`; `:rf/event` is accepted on `text-input`, `form`,
+`file-upload`, `popover`, and `combobox`.
 
 ## 3. Customizing Styles (Open Extension)
 
@@ -80,12 +84,13 @@ Or register a new skin via `defmethod`:
    :error   "my-error"})
 ```
 
-## 4. Text Input Family Contract
+## 4. Text Input & Namespace Catalog
 
 All inputs (`text-input`, `text-field`, `textarea`, `code-input`) share
 one pure `.cljc` state machine guaranteeing:
 
-- **No caret jump**: Synchronous draft buffer + `reconcile-external`.
+- **No caret jump**: Synchronous draft buffer + `reconcile-external`
+  (stashes pending external updates during IME until `compositionend`).
 - **IME safety**: `composing?` gates parse/validate/commit until
   `compositionend`.
 - **Draft vs Value**: `:input/draft` (DOM string) stays distinct from
@@ -96,22 +101,36 @@ one pure `.cljc` state machine guaranteeing:
   IME-safe handling; calling `.preventDefault` intercepts internal commit
   or clear without overwriting the controller hook.
 - **Open syntax dialects**: `syntax/normalize-format` and
-  `syntax/tokenize-format` are both multimethods so host apps register
-  extra dialects via `defmethod` without modifying core.
+  `syntax/tokenize-format` are multimethods. Built-ins include `:edn`
+  (with `##Inf`/`##-Inf`/`##NaN`), `:yaml` (`:yml`, `:text-kv`, `:bibtex`,
+  `:bib`), `:html` (`:htm`), `:markdown` (`:md`), `:latex` (`:tex`), and
+  `:csl-json` (`:json`).
 - **ARIA linkage**: Deterministic IDs connecting `<label for>`, `<input>`,
   helper text, and `role="alert"` error messages via `:aria-describedby`.
-- **Wave 1 namespaces**: `cljs-components.headless.text-input`,
-  `cljs-components.headless.syntax`, `cljs-components.rf.text-input`,
-  `cljs-components.ui.text-input`, and `cljs-components.ui.code-input`.
-- **Wave 2 namespaces**: `headless.{primitives,select,card,table}`,
+- **Shared utilities**: `headless.roving` (keyboard roving focus),
+  `util.async-buffer` (coalescing buffer), and `util.dom` (reduced-motion,
+  Fullscreen API, sibling `inert` lock, media-query listener).
+- **Wave 1**: `headless.{text-input,syntax}`, `rf.text-input`, and
+  `ui.{text-input,code-input}`.
+- **Wave 2**: `headless.{primitives,select,card,table}`,
   `rf.{select,card,table}`, and
   `ui.{button,badge,form,alert,progress,card,table,data-display,code-view}`.
-- **Wave 3 namespaces**: `headless.{split-view,tabs,navigation,dialog}`,
+- **Wave 3**: `headless.{split-view,tabs,navigation,dialog}`,
   `rf.{split-view,tabs,navigation,dialog}`, and
   `ui.{layout,split-view,tabs,sidebar,navigation,dialog}`.
-- **Wave 4 namespaces**: `headless.{controls,edn-inspector,overlay}`,
-  `util.async-buffer`, `rf.{controls,overlay}`, and
-  `ui.{controls,inspector,overlay}`.
+- **Wave 4**: `headless.{controls,edn-inspector,overlay}`,
+  `rf.{controls,overlay}`, and `ui.{controls,inspector,overlay}`.
+- **Extracted gems**: `icon-button` & `copy-button` (`ui.button`),
+  `ui.loading` (`spinner`, `skeleton`), `ui.empty-state`, `divider` &
+  `skip-link` (`ui.layout`), `ui.disclosure`, `ui.portal`,
+  `ui.theme-switcher`, and `confirm-dialog` (`ui.dialog`).
+- **Wave 5 (P0)**:
+  - `headless.{checkbox,radio-group,switch,pagination,file-upload}`
+  - `headless.{popover,menu,tooltip,toast,combobox}`
+  - `rf.{checkbox,radio-group,switch,pagination,popover,menu,toast}`
+  - `rf.combobox` (`file-upload` & `tooltip` are controlled/local-only)
+  - `ui.{checkbox,radio-group,switch,pagination,file-upload}`
+  - `ui.{popover,menu,tooltip,toast,combobox}`
 
 ## 5. Verification Checklist
 

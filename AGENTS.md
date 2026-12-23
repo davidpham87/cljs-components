@@ -11,19 +11,24 @@ Every component MUST respect the 4-layer unidirectional design:
 1. **Layer 1 (`src/cljs_components/headless/*.cljc`)**:
    Pure state machines, Malli open-map schemas, keyboard intents, and
    WAI-ARIA attribute builders. Zero DOM, Reagent, Re-frame, or CSS deps.
+   Reuse `headless.roving` for roving-focus keyboard navigation.
 2. **Layer 2 (`src/cljs_components/rf/*.cljs`)**:
    Opt-in Re-frame events, subs, and `reg-fx` handlers. All library state
    lives under `[:cljs-components/state instance-id]`. No global collisions.
 3. **Layer 3 (`src/cljs_components/style/*.cljc`, `theme.cljs`)**:
    Style-as-data via `defmulti resolve-skin`. Ship `:unstyled`,
-   `:semantic-css`, and `:tailwind-md3`. Tailwind v4 utility classes MUST be
-   complete static string literals (no dynamic `(str "bg-" color)`).
+   `:semantic-css`, and standalone `:tailwind-md3` (zero `.cc-*` class
+   leaks; requires only `tokens.css` + `@source`). Tailwind v4 utility
+   classes MUST be complete static string literals (no `(str "bg-" color)`).
 4. **Layer 4 (`src/cljs_components/ui/*.cljs`)**:
    Thin Reagent adapters wiring headless attrs + resolved skin slots +
-   minimal browser lifecycle hooks. Expose `data-slot` and `data-state`.
+   minimal browser lifecycle hooks (`util.dom`). Expose `data-slot` and
+   `data-state`.
 
-Components MUST work in both **Controlled Mode** (plain `:value` /
-`:on-change`) and **Re-frame Mode** (`:rf/id` or `:rf/sub` + `:rf/event`).
+Stateful components work in **Controlled Mode** (`:value` / `:on-change`)
+and **Re-frame Mode** (`:rf/id`). Optional custom `:rf/sub` (raw value or
+state map) is implemented on `text-input`; `:rf/event` is also accepted on
+`text-input`, `form`, `file-upload`, `popover`, and `combobox`.
 
 ## 2. Hard Engineering Constraints
 

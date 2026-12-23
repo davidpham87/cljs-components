@@ -43,6 +43,27 @@ Abbreviations for source repos:
 | EDN inspector | `3JS` | `ui.inspector` | Bound fn | No | W4 |
 | Fullscreen overlay | `3JS` | `*.overlay` | `.cljc` | Optional | W4 |
 | Async buffer util | `BWD` | `util.async-buffer` | `.cljc` | No | W4 |
+| Roving focus util | Core | `headless.roving` | `.cljc` | No | G0 |
+| DOM/Fullscreen | `3JS` | `util.dom` | No | No | G0 |
+| Extra syntax | `ECV` | `headless.syntax` | `.cljc` | No | G0 |
+| Icon/Copy button | `ECV` | `ui.button` | Attrs | No | Gem |
+| Spinner/Skeleton | `ECV` | `ui.loading` | Attrs | No | Gem |
+| Empty state | `ECV` | `ui.empty-state` | No | No | Gem |
+| Divider/Skip link | `ECV` | `ui.layout` | Attrs | No | Gem |
+| Disclosure | `ECV` | `ui.disclosure` | No | No | Gem |
+| Portal target | `3JS` | `ui.portal` | No | No | Gem |
+| Theme switcher | `ECV` | `ui.theme-switcher` | No | Theme | Gem |
+| Confirm dialog | `ECV` | `ui.dialog` | `.cljc` | Optional | Gem |
+| Checkbox / Group | Core | `*.checkbox` | `.cljc` | Optional | W5 |
+| Radio group | Core | `*.radio-group` | `.cljc` | Optional | W5 |
+| Switch | Core | `*.switch` | `.cljc` | Optional | W5 |
+| Pagination | Core | `*.pagination` | `.cljc` | Optional | W5 |
+| File upload | Core | `*.file-upload` | `.cljc` | Event | W5 |
+| Popover | Core | `*.popover` | `.cljc` | Optional | W5 |
+| Dropdown menu | Core | `*.menu` | `.cljc` | Optional | W5 |
+| Tooltip | Core | `*.tooltip` | `.cljc` | No | W5 |
+| Toast viewport | Core | `*.toast` | `.cljc` | Optional | W5 |
+| Combobox | Core | `*.combobox` | `.cljc` | Optional | W5 |
 
 ## 2. Explicit Non-Goals (Stay in Host Apps)
 
@@ -66,16 +87,17 @@ app-specific routing and MUST remain in their host repositories:
 
 ## 3. Phased Extraction Waves & Exit Gates
 
-### Wave 0: Foundation, Browser Tests & Sketchbook Shell
+### Wave 0: Foundation, Browser Tests & Sketchbook Shell (Shipped)
 - Clean root `deps.edn` (move unused backend template deps out of `:deps`).
-- Add `theme.cljs`, `resources/css/tokens.css`, `style/core.cljc`, and the
-  3 built-in skins (`:unstyled`, `:semantic-css`, `:tailwind-md3`).
+- Add `theme.cljs`, `resources/cljs_components/tokens.css`,
+  `style/core.cljc`, and 3 skins (`:unstyled`, `:semantic-css`,
+  `:tailwind-md3`).
 - Wire Shadow-cljs `:browser-test` + Playwright headless Chromium runner.
 - Wire self-hosted `:sketchbook` shell (`dev/cljs_components/sketchbook/*`).
 - *Exit gate*: Theme tests pass in JVM & browser; Sketchbook compiles and
   renders in headless Chromium with zero console errors.
 
-### Wave 1: Flagship Text Input Family
+### Wave 1: Flagship Text Input Family (Shipped)
 - Implement `headless.text-input`, `rf.text-input`, `ui.text-input`
   (`text-input`, `text-field`, `textarea`), and `ui.code-input`.
 - Add full `.cljc` PBT suite and Playwright browser unit tests covering
@@ -84,14 +106,14 @@ app-specific routing and MUST remain in their host repositories:
 - *Exit gate*: All PBT + browser tests pass; AST limits pass; Sketchbook
   shows all 3 skins cleanly.
 
-### Wave 2: Core Form, Action & Display Primitives
+### Wave 2: Core Form, Action & Display Primitives (Shipped)
 - Extract `button`, `button-info`, `help-button`, `badge`, `label`,
   `select`, `alert`, `progress-bar`, `card`, `collapsible-card`, `table`
   (with pure `sortable-header` state helper), `key-value-list`, and
   `code-view`.
 - *Exit gate*: Selective PBT + browser tests + Sketchbook entries per item.
 
-### Wave 3: Layout, Tabs, Navigation & Dialog Primitives
+### Wave 3: Layout, Tabs, Navigation & Dialog Primitives (Shipped)
 - Extract `page-container`, `container`, `section`, `grid`, `flex-row`,
   `flex-col`, `page-header`, `section-header`, `split-view` (replacing
   `easy-cv`'s global `split-state` atom with isolated controlled/RF state),
@@ -100,10 +122,44 @@ app-specific routing and MUST remain in their host repositories:
 - *Exit gate*: Keyboard APG tests (`ArrowLeft`/`Right`/`Home`/`End`/`Escape`)
   pass in Chromium; no global mutable atoms remain.
 
-### Wave 4: Data-Driven Controls & Utilities
+### Wave 4: Data-Driven Controls & Utilities (Shipped)
 - Extract `controls-panel` (`:range`, `:toggle`, `:choice`, plus `:text`
   reusing Wave 1!), bounded `edn-inspector`, `fullscreen-overlay`, and
   `async-buffer` (optional helper).
 - Sketchbook upgrades itself to dogfood the extracted `controls-panel`,
   `sidebar`, `tabs`, and `edn-inspector`.
 - *Exit gate*: Full CI green; ready to adopt in `easy-cv` and next projects.
+
+### Gate 0: Stabilization & Extracted Sibling Gems (Shipped)
+- Standalone `:tailwind-md3` (zero `.cc-*` class leaks), 4-arg
+  `style.core/resolve-slots` with `merge-root-class`, and extended
+  `theme/palettes` (`register-palette!`, semantic CSS vars, dynamic
+  storage key).
+- Text/select/control fixes: IME pending external stash, cancel-debounce
+  on parse failure, consistent `rf.text-input/dom-id-for`, `:rf/sub` +
+  `:rf/event` support on `text-input`, type-tagged `select/encode-dom-val`,
+  `async-buffer/coalesced-count`, `clamp-range-val`, and stable
+  `fullscreen-overlay` shell identity.
+- Shared `headless.roving` keyboard helper and `util.dom` browser helpers
+  (`prefers-reduced-motion?`, Fullscreen API, `set-siblings-inert!`).
+- Extracted `easy-cv` & `cljs-threejs-discovery` gems: `icon-button`,
+  `copy-button`, `ui.loading` (`spinner`, `skeleton`), `ui.empty-state`,
+  `divider`, `skip-link`, `ui.disclosure`, `ui.portal`,
+  `ui.theme-switcher`, `confirm-dialog`, and syntax dialects (`:yaml`,
+  `:html`, `:markdown`, `:latex`, `:csl-json`, EDN `##Inf`/`##-Inf`/`##NaN`).
+
+### Wave 5: P0 Form & Overlay Primitives (Shipped)
+- Forms & navigation: `checkbox` (+ group), `radio-group`, `switch`,
+  `pagination`, and `file-upload` (controlled or `:rf/event`).
+- Overlays & pickers: `popover`, `menu` (via `roving`), `tooltip`,
+  `toast`, and `combobox` (composing `text-input` + `roving`).
+- Companion stylesheet `resources/cljs_components/semantic_p0.css`
+  alongside `semantic_wave3.css` and `semantic_wave4.css`.
+- *Exit gate*: PBT + `clj-kondo` + AST limits pass across all new modules.
+
+### Next Steps (P1 / P2 Backlog)
+- **P1**: `accordion`, `breadcrumb`, `avatar`, `slider` (standalone),
+  `date-picker` wrapper, `command-palette`, and `data-table` virtualized
+  rows.
+- **P2**: `stepper`, `tree-view`, `split-button`, `resizable-columns`,
+  and host-app migration guides for `easy-cv` and `cljs-threejs-discovery`.
