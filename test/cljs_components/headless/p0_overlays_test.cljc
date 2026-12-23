@@ -209,3 +209,54 @@
       (and (cb/valid-state? (:state rb))
            (= draft (:input/draft (:state rb)))
            (= draft (:combobox/selected-value (:state rb)))))))
+
+(deftest combobox-ime-pending-external-and-pd-test
+  (testing "stashed external value applies on cancel; :prevent-default? set"
+    (let [s0 (cb/init-state {:combobox/id "cb-ime"
+                             :combobox/value :apple
+                             :combobox/options fruit-opts})
+          s-comp (cb/on-composition-start s0)
+          s-ext (cb/reconcile-external s-comp :banana fruit-opts)
+          s-cancel (:state (cb/on-composition-end s-ext "Apple" fruit-opts {}))
+          s-typed (:state (cb/on-composition-end s-ext "ch" fruit-opts {}))
+          r-arr (cb/on-key-down s0 {:key "ArrowDown"} fruit-opts {})
+          r-chr (cb/on-key-down s0 {:key "a"} fruit-opts {})
+          r-ime (cb/on-key-down s-comp {:key "Enter"} fruit-opts {})]
+      (is (true? (:input/pending-external? s-ext)))
+      (is (= :banana (:combobox/selected-value s-cancel)))
+      (is (= "Banana" (:input/draft s-cancel)))
+      (is (nil? (:input/pending-external? s-cancel)))
+      (is (= "ch" (:input/draft s-typed)))
+      (is (nil? (:input/pending-external? s-typed)))
+      (is (true? (:prevent-default? r-arr)))
+      (is (false? (:prevent-default? r-chr)))
+      (is (false? (:prevent-default? r-ime))))))
+
+(deftest toast-item-escape-dismiss-test
+  (testing "bare Escape dismisses toast item; modified or other keys ignored"
+    (let [ok (toast/on-item-key-down :t1 {:key "Escape"})
+          ok-str (toast/on-item-key-down :t1 "Escape")
+          sh (toast/on-item-key-down :t1 {:key "Escape" :shift? true})
+          ct (toast/on-item-key-down :t1 {:key "Escape" :ctrl? true})
+          mt (toast/on-item-key-down :t1 {:key "Escape" :meta? true})
+          al (toast/on-item-key-down :t1 {:key "Escape" :alt? true})
+          ot (toast/on-item-key-down :t1 {:key "Enter"})]
+      (is (true? (:dismiss? ok)))
+      (is (= :t1 (:toast-id ok)))
+      (is (true? (:prevent-default? ok)))
+      (is (true? (:dismiss? ok-str)))
+      (is (every? #(false? (:dismiss? %)) [sh ct mt al ot])))))
+
+(defspec combobox-pending-external-invariant 50
+  (prop/for-all [opt (gen/elements fruit-opts)]
+    (let [s0 (cb/init-state {:combobox/id "cb-pbt"
+                             :combobox/value :apple
+                             :combobox/options fruit-opts})
+          s-comp (cb/on-composition-start s0)
+          s-ext (cb/reconcile-external s-comp (:value opt) fruit-opts)
+          res (cb/on-composition-end s-ext "Apple" fruit-opts {})
+          sf (:state res)]
+      (and (cb/valid-state? sf)
+           (false? (:input/composing? sf))
+           (= (:value opt) (:combobox/selected-value sf))
+           (= (:label opt) (:input/draft sf))))))

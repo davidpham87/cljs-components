@@ -28,6 +28,12 @@
        (when (fn? (.-focus el))
          (.focus el))))))
 
+(rf/reg-fx
+ ::prevent-default
+ (fn [dom-evt]
+   (when (and dom-evt (fn? (.-preventDefault dom-evt)))
+     (.preventDefault dom-evt))))
+
 (defn- apply-effects
   [db id props {:keys [state effects]}]
   (let [base {:db (assoc-in db (instance-path id) state)}
@@ -89,10 +95,13 @@
 
 (rf/reg-event-fx
  ::key-down
- (fn [{:keys [db]} [_ id key-evt options props]]
-   (let [st (ensure-state db id props)]
-     (apply-effects db id props
-                    (cb/on-key-down st key-evt options props)))))
+ (fn [{:keys [db]} [_ id key-evt options props dom-evt]]
+   (let [st (ensure-state db id props)
+         res (cb/on-key-down st key-evt options props)
+         fx (apply-effects db id props res)]
+     (cond-> fx
+       (and dom-evt (:prevent-default? res))
+       (assoc ::prevent-default dom-evt)))))
 
 (rf/reg-event-fx
  ::select

@@ -1,6 +1,7 @@
 (ns cljs-components.ui.portal
   "Keyed React portal target and sender (zero global collisions)."
-  (:require ["react-dom" :as rdom]
+  (:require ["react" :as react]
+            ["react-dom" :as rdom]
             [reagent.core :as r]))
 
 (defonce ^:private targets (r/atom {}))
@@ -12,45 +13,50 @@
 
 (defn- register-target!
   [target-id el]
-  (let [cur (get @targets target-id)]
-    (cond
-      (and el (not (identical? cur el)))
-      (swap! targets assoc target-id el)
-      (and (nil? el) (some? cur))
-      (swap! targets dissoc target-id))))
+  (when (some? el)
+    (swap! targets (fn [m]
+                     (if (identical? (get m target-id) el)
+                       m
+                       (assoc m target-id el))))))
+
+(defn- unregister-target!
+  [target-id el]
+  (when (some? el)
+    (swap! targets (fn [m]
+                     (if (identical? (get m target-id) el)
+                       (dissoc m target-id)
+                       m)))))
 
 (defn- resolve-portal-id
   [props]
   (or (:portal/id props) (:id props) :default))
 
 (defn- portal-dom-attrs
-  [props target-id ref-fn]
+  [props target-id el-ref]
   (let [clean (dissoc props :portal/id)
         dom-id (or (:id clean)
                    (when (keyword? target-id)
                      (str "cc-portal-" (name target-id)))
                    (str target-id))
         tag-str (if (keyword? target-id) (name target-id) (str target-id))]
-    (assoc clean :id dom-id :data-portal-target tag-str :ref ref-fn)))
+    (assoc clean :id dom-id :data-portal-target tag-str :ref el-ref)))
+
+(defn- portal-target-inner
+  [{:keys [props children]}]
+  (let [el-ref (react/useRef nil)
+        target-id (resolve-portal-id props)]
+    (react/useEffect
+     (fn []
+       (let [el (.-current el-ref)]
+         (register-target! target-id el)
+         #(unregister-target! target-id el)))
+     #js [target-id])
+    (into [:div (portal-dom-attrs props target-id el-ref)] children)))
 
 (defn portal-target
   "Renders a keyed DOM mount node registered for portal-to senders."
   [props & children]
-  (r/with-let [tid-atom (atom (resolve-portal-id props))
-               el-atom (atom nil)
-               ref-fn (fn [el]
-                        (reset! el-atom el)
-                        (register-target! @tid-atom el))]
-    (let [target-id (resolve-portal-id props)
-          prev-id @tid-atom]
-      (when (not= prev-id target-id)
-        (reset! tid-atom target-id)
-        (register-target! prev-id nil)
-        (when-let [el @el-atom]
-          (register-target! target-id el)))
-      (into [:div (portal-dom-attrs props target-id ref-fn)] children))
-    (finally
-      (register-target! @tid-atom nil))))
+  [:f> portal-target-inner {:props props :children children}])
 
 (defn portal-to
   "Renders children into the mounted portal-target registered at target-id."

@@ -183,11 +183,36 @@
       {:state state :effects []}
       (finish-draft-change state (or raw "") options props))))
 
+(defn- apply-external
+  [state ext-val options]
+  (let [norm (normalize-options (:input/id state) options)
+        lbl (selection-label norm ext-val (:combobox/selection-mode state))]
+    (-> state
+        (dissoc :input/pending-external :input/pending-external?
+                :input/pre-comp-draft)
+        (assoc :combobox/selected-value ext-val
+               :combobox/last-external ext-val
+               :input/draft lbl
+               :input/value ext-val
+               :input/committed-value ext-val
+               :input/dirty? false
+               :input/composing? false))))
+
 (defn on-composition-end
-  "Completes IME composition and applies filtered listbox update."
+  "Completes IME composition, applying stashed external value if unchanged."
   [state raw options props]
-  (let [{:keys [state]} (ti/on-composition-end state raw (ti-props props))]
-    (finish-draft-change state (:input/draft state) options props)))
+  (let [raw-str (or raw "")
+        pre (:input/pre-comp-draft state)
+        pending? (:input/pending-external? state)
+        ext (:input/pending-external state)
+        unchanged? (or (str/blank? raw-str) (= raw-str pre))]
+    (if (and pending? (not (:input/dirty? state)) unchanged?)
+      {:state (apply-external state ext options) :effects []}
+      (let [base (dissoc state :input/pending-external
+                         :input/pending-external? :input/pre-comp-draft)
+            s0 (assoc base :input/composing? false)
+            {:keys [state]} (ti/on-change s0 raw-str (ti-props props))]
+        (finish-draft-change state (:input/draft state) options props)))))
 
 (defn select-option
   "Selects an enabled option, sets draft to its label, and closes."
@@ -262,6 +287,12 @@
     (:combobox/clear-on-escape? props) (clear state)
     :else {:state state :effects []}))
 
+(defn- with-pd-flag
+  [res]
+  (assoc res :prevent-default?
+         (boolean (some #(= :fx/prevent-default (first %))
+                        (:effects res)))))
+
 (defn on-key-down
   "IME-safe keyboard handler for ArrowDown/Up, Home/End, Enter, Escape."
   [state key-evt options props]
@@ -269,17 +300,18 @@
         ffn (:combobox/filter-fn props)
         norm (normalize-options (:input/id state) options)
         filt (filter-options norm (:input/draft state) ffn)]
-    (cond
-      (ime-key? state key-evt) {:state state :effects []}
-      (#{"ArrowDown" "ArrowUp"} k) (handle-arrow state k options ffn filt)
-      (and (:combobox/open? state) (#{"Home" "End"} k))
-      {:state (assoc state :combobox/active-id
-                     (roving/move filt (:combobox/active-id state)
-                                  k roving-opts))
-       :effects [[:fx/prevent-default]]}
-      (= "Enter" k) (handle-enter state filt)
-      (= "Escape" k) (handle-escape state props)
-      :else {:state state :effects []})))
+    (with-pd-flag
+      (cond
+        (ime-key? state key-evt) {:state state :effects []}
+        (#{"ArrowDown" "ArrowUp"} k) (handle-arrow state k options ffn filt)
+        (and (:combobox/open? state) (#{"Home" "End"} k))
+        {:state (assoc state :combobox/active-id
+                       (roving/move filt (:combobox/active-id state)
+                                    k roving-opts))
+         :effects [[:fx/prevent-default]]}
+        (= "Enter" k) (handle-enter state filt)
+        (= "Escape" k) (handle-escape state props)
+        :else {:state state :effects []}))))
 
 (defn on-focus
   "Marks input focused and optionally opens listbox on focus."
@@ -305,22 +337,17 @@
          :effects []}))))
 
 (defn reconcile-external
-  "Syncs controlled :combobox/value when not actively composing."
+  "Syncs controlled :combobox/value; stashes pending update during IME."
   [state ext-val options]
   (cond
     (= ext-val (:combobox/last-external state)) state
     (:input/composing? state)
-    (assoc state :combobox/last-external ext-val)
+    (assoc state
+           :combobox/last-external ext-val
+           :input/pending-external ext-val
+           :input/pending-external? true)
     :else
-    (let [norm (normalize-options (:input/id state) options)
-          lbl (selection-label norm ext-val (:combobox/selection-mode state))]
-      (assoc state
-             :combobox/selected-value ext-val
-             :combobox/last-external ext-val
-             :input/draft lbl
-             :input/value ext-val
-             :input/committed-value ext-val
-             :input/dirty? false))))
+    (apply-external state ext-val options)))
 
 (defn- optional-input-attrs
   [state props]

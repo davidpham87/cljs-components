@@ -244,3 +244,36 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+[popover][data-slot="content"] {
+  margin: auto;
+}
+
+@supports (anchor-name: --a) and (position-area: top) {
+  [popover][data-slot="content"] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+
+  [popover][data-slot="content"][data-placement="top"] {
+    position-area: top span-all;
+    margin-bottom: 0.5rem;
+  }
+
+  [popover][data-slot="content"][data-placement="bottom"] {
+    position-area: bottom span-all;
+    margin-top: 0.5rem;
+  }
+
+  [popover][data-slot="content"][data-placement="start"] {
+    position-area: inline-start span-all;
+    margin-inline-end: 0.5rem;
+  }
+
+  [popover][data-slot="content"][data-placement="end"] {
+    position-area: inline-end span-all;
+    margin-inline-start: 0.5rem;
+  }
+}

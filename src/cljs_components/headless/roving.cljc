@@ -35,21 +35,40 @@
   [ids target]
   (first (keep-indexed #(when (= %2 target) %1) ids)))
 
+(defn- first-enabled-in
+  [slice {:keys [id-key] :or {id-key :id} :as opts}]
+  (some #(when-not (item-disabled? % opts) (get % id-key)) slice))
+
+(defn- adjacent-enabled-id
+  [items-vec raw-idx delta wrap? ids opts]
+  (let [after (subvec items-vec (inc raw-idx))
+        before (rseq (subvec items-vec 0 raw-idx))]
+    (if (neg? delta)
+      (or (first-enabled-in before opts)
+          (if wrap? (peek ids) (first ids)))
+      (or (first-enabled-in after opts)
+          (if wrap? (first ids) (peek ids))))))
+
+(defn- raw-index-of-id
+  [items-vec target {:keys [id-key] :or {id-key :id}}]
+  (first (keep-indexed #(when (= (get %2 id-key) target) %1) items-vec)))
+
 (defn step-enabled-id
   "Steps delta (+1/-1) from current-id across enabled items."
   ([items current-id delta]
    (step-enabled-id items current-id delta {}))
   ([items current-id delta {:keys [wrap?] :or {wrap? true} :as opts}]
-   (let [ids (enabled-ids items opts)
+   (let [items-vec (vec (or items []))
+         ids (enabled-ids items-vec opts)
          n (count ids)]
      (when (pos? n)
        (if-let [idx (index-of-id ids current-id)]
          (let [raw (+ idx delta)
-               target (if wrap?
-                        (mod raw n)
-                        (max 0 (min (dec n) raw)))]
+               target (if wrap? (mod raw n) (max 0 (min (dec n) raw)))]
            (nth ids target))
-         (if (neg? delta) (peek ids) (first ids)))))))
+         (if-let [raw-idx (raw-index-of-id items-vec current-id opts)]
+           (adjacent-enabled-id items-vec raw-idx delta wrap? ids opts)
+           (if (neg? delta) (peek ids) (first ids))))))))
 
 (defn next-enabled-id
   "Returns the next enabled item ID after current-id."
@@ -74,12 +93,23 @@
           "ArrowLeft" :prev "ArrowUp" :prev
           "Home" :first "End" :last}})
 
+(def ^:private rtl-intent-maps
+  {:horizontal {"ArrowLeft" :next "ArrowRight" :prev
+                "Home" :first "End" :last}
+   :vertical {"ArrowDown" :next "ArrowUp" :prev
+              "Home" :first "End" :last}
+   :both {"ArrowLeft" :next "ArrowDown" :next
+          "ArrowRight" :prev "ArrowUp" :prev
+          "Home" :first "End" :last}})
+
 (defn key->intent
   "Maps a keyboard key name to :next, :prev, :first, :last, or nil."
   ([key-name]
    (key->intent key-name {}))
-  ([key-name {:keys [orientation] :or {orientation :horizontal}}]
-   (get-in intent-maps [(or orientation :horizontal) key-name])))
+  ([key-name {:keys [orientation dir]
+              :or {orientation :horizontal dir :ltr}}]
+   (let [maps (if (= :rtl dir) rtl-intent-maps intent-maps)]
+     (get-in maps [(or orientation :horizontal) key-name]))))
 
 (defn move
   "Applies a keyboard key transition and returns target enabled ID or nil."

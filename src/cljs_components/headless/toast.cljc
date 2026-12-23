@@ -133,6 +133,17 @@
          :effects (vec (timer-fx resumed))})
       {:state state :effects []})))
 
+(defn on-item-key-down
+  "Pure key handler on a focused toast item; bare Escape dismisses."
+  [toast-id key-evt]
+  (let [k (if (string? key-evt) key-evt (:key key-evt))
+        mod? (and (map? key-evt)
+                  (or (:ctrl? key-evt) (:meta? key-evt)
+                      (:alt? key-evt) (:shift? key-evt)))]
+    (if (and (= "Escape" k) (not mod?))
+      {:dismiss? true :toast-id toast-id :prevent-default? true}
+      {:dismiss? false :toast-id nil :prevent-default? false})))
+
 (defn toast-role
   "Returns ARIA role: alert for :danger, status for info/success/warning."
   [tone]

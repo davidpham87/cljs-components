@@ -88,66 +88,98 @@
   (when-let [f (:on-select props)]
     (f (:item/id item) item)))
 
+(defn- modifier-chord?
+  [^js e]
+  (boolean (or (.-ctrlKey e) (.-metaKey e) (.-altKey e))))
+
+(defn- clear-focus-timer!
+  [t-atom]
+  (when-let [h @t-atom]
+    (js/clearTimeout h)
+    (reset! t-atom nil)))
+
+(defn- schedule-focus!
+  [t-atom menu-id item-id]
+  (clear-focus-timer! t-atom)
+  (when item-id
+    (reset! t-atom
+            (js/setTimeout
+             #(do (reset! t-atom nil)
+                  (focus-item! menu-id item-id))
+             0))))
+
+(defn- rf-toggle!
+  [rf-id st items props t-atom]
+  (let [was-open? (boolean (:menu/open? st))]
+    (rf/dispatch-sync [::rf-menu/toggle rf-id items props])
+    (when-not was-open?
+      (schedule-focus! t-atom (:menu/id st)
+                       (first (menu/enabled-ids items))))))
+
 (defn- rf-trigger-key!
-  [rf-id st items props ^js e]
-  (let [res (menu/on-trigger-key-down st items (.-key e))
-        pos (if (= "ArrowUp" (.-key e)) :last :first)]
-    (when (:prevent-default? res) (.preventDefault e))
-    (when-let [fid (:focus-id res)]
-      (rf/dispatch-sync [::rf-menu/open rf-id items pos props])
-      (js/setTimeout #(focus-item! (:menu/id st) fid) 0))))
+  [rf-id st items props t-atom ^js e]
+  (when-not (modifier-chord? e)
+    (let [res (menu/on-trigger-key-down st items (.-key e))
+          pos (if (= "ArrowUp" (.-key e)) :last :first)]
+      (when (:prevent-default? res) (.preventDefault e))
+      (when-let [fid (:focus-id res)]
+        (rf/dispatch-sync [::rf-menu/open rf-id items pos props])
+        (schedule-focus! t-atom (:menu/id st) fid)))))
 
 (defn- rf-menu-key!
   [rf-id st items props ^js e trigger-ref]
-  (let [now (js/Date.now)
-        res (menu/on-menu-key-down st items (.-key e) now)]
-    (when (:prevent-default? res) (.preventDefault e))
-    (rf/dispatch-sync [::rf-menu/key-down rf-id items (.-key e) now props])
-    (when (and (= :select (:action res)) (:item res))
-      (notify-select props (:item res)))
-    (when-let [fid (:focus-id res)] (focus-item! (:menu/id st) fid))
-    (when (:restore-focus? res) (focus-trigger! trigger-ref))))
+  (when-not (and (modifier-chord? e) (= 1 (count (.-key e))))
+    (let [now (js/Date.now)
+          res (menu/on-menu-key-down st items (.-key e) now)]
+      (when (:prevent-default? res) (.preventDefault e))
+      (rf/dispatch-sync [::rf-menu/key-down rf-id items (.-key e) now props])
+      (when (and (= :select (:action res)) (:item res))
+        (notify-select props (:item res)))
+      (when-let [fid (:focus-id res)] (focus-item! (:menu/id st) fid))
+      (when (:restore-focus? res) (focus-trigger! trigger-ref)))))
 
 (defn- rf-handlers
-  [rf-id st items props]
-  {:on-toggle #(rf/dispatch-sync [::rf-menu/toggle rf-id items props])
+  [rf-id st items props t-atom]
+  {:on-toggle #(rf-toggle! rf-id st items props t-atom)
    :on-close #(rf/dispatch-sync [::rf-menu/close rf-id props])
    :on-activate #(rf/dispatch-sync [::rf-menu/activate rf-id items % props])
    :on-select (fn [item trigger-ref]
                 (rf/dispatch-sync [::rf-menu/select rf-id item props])
                 (notify-select props item)
                 (focus-trigger! trigger-ref))
-   :on-trigger-key #(rf-trigger-key! rf-id st items props %)
+   :on-trigger-key #(rf-trigger-key! rf-id st items props t-atom %)
    :on-menu-key #(rf-menu-key! rf-id st items props %1 %2)})
 
 (defn- local-toggle!
-  [st-atom items props]
+  [st-atom items props t-atom]
   (let [nxt (swap! st-atom menu/toggle-menu items)]
     (when-let [f (:on-open-change props)] (f (:menu/open? nxt)))
     (when (:menu/open? nxt)
-      (js/setTimeout #(focus-item! (:menu/id nxt) (:menu/active-id nxt)) 0))))
+      (schedule-focus! t-atom (:menu/id nxt) (:menu/active-id nxt)))))
 
 (defn- local-trigger-key!
-  [st-atom items ^js e]
-  (let [res (menu/on-trigger-key-down @st-atom items (.-key e))]
-    (when (:prevent-default? res) (.preventDefault e))
-    (reset! st-atom (:state res))
-    (when-let [fid (:focus-id res)]
-      (js/setTimeout #(focus-item! (:menu/id @st-atom) fid) 0))))
+  [st-atom items t-atom ^js e]
+  (when-not (modifier-chord? e)
+    (let [res (menu/on-trigger-key-down @st-atom items (.-key e))]
+      (when (:prevent-default? res) (.preventDefault e))
+      (reset! st-atom (:state res))
+      (when-let [fid (:focus-id res)]
+        (schedule-focus! t-atom (:menu/id @st-atom) fid)))))
 
 (defn- local-menu-key!
   [st-atom items props ^js e trigger-ref]
-  (let [res (menu/on-menu-key-down @st-atom items (.-key e) (js/Date.now))]
-    (when (:prevent-default? res) (.preventDefault e))
-    (reset! st-atom (:state res))
-    (when (and (= :select (:action res)) (:item res))
-      (notify-select props (:item res)))
-    (when-let [fid (:focus-id res)] (focus-item! (:menu/id @st-atom) fid))
-    (when (:restore-focus? res) (focus-trigger! trigger-ref))))
+  (when-not (and (modifier-chord? e) (= 1 (count (.-key e))))
+    (let [res (menu/on-menu-key-down @st-atom items (.-key e) (js/Date.now))]
+      (when (:prevent-default? res) (.preventDefault e))
+      (reset! st-atom (:state res))
+      (when (and (= :select (:action res)) (:item res))
+        (notify-select props (:item res)))
+      (when-let [fid (:focus-id res)] (focus-item! (:menu/id @st-atom) fid))
+      (when (:restore-focus? res) (focus-trigger! trigger-ref)))))
 
 (defn- local-handlers
-  [st-atom items props]
-  {:on-toggle (fn [] (local-toggle! st-atom items props))
+  [st-atom items props t-atom]
+  {:on-toggle (fn [] (local-toggle! st-atom items props t-atom))
    :on-close (fn []
                (swap! st-atom menu/close-menu)
                (when-let [f (:on-open-change props)] (f false)))
@@ -156,29 +188,35 @@
                 (swap! st-atom menu/close-menu)
                 (notify-select props item)
                 (focus-trigger! trigger-ref))
-   :on-trigger-key #(local-trigger-key! st-atom items %)
+   :on-trigger-key #(local-trigger-key! st-atom items t-atom %)
    :on-menu-key #(local-menu-key! st-atom items props %1 %2)})
 
 (defn- menu-reframe
   [rf-id items props]
-  (r/with-let [_ (rf/dispatch-sync [::rf-menu/init rf-id props])]
+  (r/with-let [_ (rf/dispatch-sync [::rf-menu/init rf-id props])
+               t-atom (atom nil)]
     (when (contains? props :menu/open?)
       (rf/dispatch-sync
        [::rf-menu/reconcile rf-id items (:menu/open? props) props]))
     (let [st (or @(rf/subscribe [::rf-menu/state rf-id])
-                 (menu/init-state props))]
-      (render-menu-view st items (rf-handlers rf-id st items props) props))
-    (finally (rf/dispatch [::rf-menu/dispose rf-id]))))
+                 (menu/init-state props))
+          h (rf-handlers rf-id st items props t-atom)]
+      (render-menu-view st items h props))
+    (finally (clear-focus-timer! t-atom)
+             (rf/dispatch [::rf-menu/dispose rf-id]))))
 
 (defn- menu-local
   [items props]
-  (r/with-let [st-atom (r/atom (menu/init-state props))]
+  (r/with-let [st-atom (r/atom (menu/init-state props))
+               t-atom (atom nil)]
     (when (contains? props :menu/open?)
       (let [cur @st-atom
             nxt (menu/reconcile-external cur items (:menu/open? props))]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
-    (render-menu-view @st-atom items (local-handlers st-atom items props)
-                      props)))
+    (render-menu-view @st-atom items
+                      (local-handlers st-atom items props t-atom)
+                      props)
+    (finally (clear-focus-timer! t-atom))))
 
 (defn dropdown-menu
   "Renders an accessible dropdown menu in Controlled or Re-frame mode."

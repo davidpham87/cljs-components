@@ -30,15 +30,12 @@
     (run-local-fx! props dom-evt fx)))
 
 (defn- rf-key-down!
-  [rf-id st options props ^js e]
-  (let [ke (ui-ti/dom-key-event e)
-        res (cb/on-key-down st ke options props)]
-    (when (some #(= :fx/prevent-default (first %)) (:effects res))
-      (.preventDefault e))
-    (rf/dispatch-sync [::rf-cb/key-down rf-id ke options props])))
+  [rf-id options props ^js e]
+  (let [ke (ui-ti/dom-key-event e)]
+    (rf/dispatch-sync [::rf-cb/key-down rf-id ke options props e])))
 
 (defn- rf-handlers
-  [rf-id st options props]
+  [rf-id options props]
   {:on-change #(let [v (.. % -target -value)]
                  (rf/dispatch-sync [::rf-cb/change rf-id v options props])
                  (when-let [f (:on-change props)] (f v)))
@@ -48,7 +45,7 @@
                    (.. % -target -value) options props])
    :on-focus #(rf/dispatch-sync [::rf-cb/focus rf-id options props])
    :on-blur #(rf/dispatch-sync [::rf-cb/blur rf-id options props])
-   :on-key-down #(rf-key-down! rf-id st options props %)
+   :on-key-down #(rf-key-down! rf-id options props %)
    :on-toggle #(rf/dispatch-sync [::rf-cb/toggle rf-id options props])
    :on-clear #(rf/dispatch-sync [::rf-cb/clear rf-id props])
    :on-select #(rf/dispatch-sync [::rf-cb/select rf-id % props])})
@@ -169,7 +166,7 @@
        [::rf-cb/reconcile rf-id (:combobox/value props) options props]))
     (let [st (or @(rf/subscribe [::rf-cb/state rf-id])
                  (cb/init-state props))]
-      (render-combobox st options props (rf-handlers rf-id st options props)))
+      (render-combobox st options props (rf-handlers rf-id options props)))
     (finally (rf/dispatch [::rf-cb/dispose rf-id]))))
 
 (defn- combobox-local

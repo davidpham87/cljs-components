@@ -3,8 +3,14 @@
   (:require [cljs-components.headless.popover :as pop]
             [cljs-components.rf.popover :as rf-pop]
             [cljs-components.style.core :as style]
+            [clojure.string :as str]
             [re-frame.core :as rf]
             [reagent.core :as r]))
+
+(defn- anchor-name
+  [id]
+  (let [safe (str/replace (str (or id "cc-popover")) #"[^a-zA-Z0-9_-]" "-")]
+    (str "--cc-pop-" safe)))
 
 (defn- native-popover-supported?
   [^js el]
@@ -52,20 +58,24 @@
 
 (defn- content-attrs
   [slots st props content-ref close!]
-  (merge (style/slot-attrs slots :content nil
-                           (pop/build-content-attrs st props))
-         {:ref (fn [el]
-                 (reset! content-ref el)
-                 (sync-native-popover! el (:popover/open? st)))
-          :on-toggle (fn [^js e]
-                       (when (and (= "closed" (.-newState e))
-                                  (:popover/open? st))
-                         (close! false)))
-          :on-key-down (fn [^js e]
-                         (let [res (pop/on-key-down st (.-key e))]
-                           (when (:prevent-default? res) (.preventDefault e))
-                           (when (:close? res)
-                             (close! (:restore-focus? res)))))}))
+  (let [base (style/slot-attrs slots :content nil
+                               (pop/build-content-attrs st props))
+        an (anchor-name (:popover/id st))
+        st-map (merge (:style base) {:positionAnchor an})]
+    (merge base
+           {:style st-map
+            :ref (fn [el]
+                   (reset! content-ref el)
+                   (sync-native-popover! el (:popover/open? st)))
+            :on-toggle (fn [^js e]
+                         (when (and (= "closed" (.-newState e))
+                                    (:popover/open? st))
+                           (close! false)))
+            :on-key-down (fn [^js e]
+                           (let [res (pop/on-key-down st (.-key e))]
+                             (when (:prevent-default? res) (.preventDefault e))
+                             (when (:close? res)
+                               (close! (:restore-focus? res)))))})))
 
 (defn- render-popover-content
   [slots st props content-ref trigger-ref on-set-open children]
@@ -88,11 +98,14 @@
   (let [{:keys [root-ref trigger-ref content-ref]} refs
         open? (boolean (:popover/open? st))
         slots (style/resolve-slots props :popover st)
+        an (anchor-name (:popover/id st))
         ds {:data-state (if open? "open" "closed")
             :data-placement (name (:popover/placement st))}
-        t-attrs (merge (style/slot-attrs slots :trigger nil
-                                         (pop/build-trigger-attrs st props))
-                       {:ref #(reset! trigger-ref %)
+        t-base (style/slot-attrs slots :trigger nil
+                                 (pop/build-trigger-attrs st props))
+        t-attrs (merge t-base
+                       {:style (merge (:style t-base) {:anchorName an})
+                        :ref #(reset! trigger-ref %)
                         :on-click #(on-set-open (not open?))})]
     [:div (merge (style/slot-attrs slots :root ds)
                  {:ref #(reset! root-ref %)})

@@ -160,7 +160,7 @@
   [_ _ _]
   {:root "relative inline-block"
    :trigger tw-popup-btn
-   :content (str "z-50 m-auto max-w-sm rounded-2xl border p-4 shadow-lg "
+   :content (str "z-50 max-w-sm rounded-2xl border p-4 shadow-lg "
                  "border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] "
                  "text-sm text-[var(--cc-text-primary)]")
    :close-btn (str "float-right ml-2 inline-flex h-6 w-6 items-center "

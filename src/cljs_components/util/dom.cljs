@@ -5,7 +5,7 @@
   "Returns true when the user prefers reduced motion, else false."
   []
   (boolean
-   (when (exists? js/window)
+   (when (and (exists? js/window) (fn? (.-matchMedia js/window)))
      (some-> js/window
              (.matchMedia "(prefers-reduced-motion: reduce)")
              .-matches))))

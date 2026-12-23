@@ -60,7 +60,7 @@
                                      (:overlay/active-id props))]
     (let [on-sel (:on-select-item props)
           go #(when on-sel (on-sel %))]
-      [:div (style/slot-attrs slots :nav-group)
+      [:<>
        (toolbar-btn slots {:type "button" :aria-label "Previous item"}
                     "‹" #(go prev-id))
        (toolbar-btn slots {:type "button" :aria-label "Next item"}
@@ -194,16 +194,29 @@
       [shell st set-m! t-c! t-p! props children])
     (finally (rf/dispatch [::rf-ov/dispose rf-id]))))
 
+(defn- reconcile-local-mode
+  [st props]
+  (let [ext (:overlay/stage-mode props)]
+    (if (and (contains? props :overlay/stage-mode)
+             (not= ext (:overlay/last-ext-mode st)))
+      (-> (ov/set-stage-mode st ext)
+          (assoc :overlay/last-ext-mode ext))
+      st)))
+
 (defn- overlay-local
   [props children]
-  (r/with-let [st-atom (r/atom (ov/init-state props))
+  (r/with-let [st-atom (r/atom (assoc (ov/init-state props)
+                                      :overlay/last-ext-mode
+                                      (:overlay/stage-mode props)))
                shell (make-overlay-shell)]
-    (let [st @st-atom
-          set-m! #(do (swap! st-atom ov/set-stage-mode %)
+    (let [st (reconcile-local-mode @st-atom props)
+          upd! (fn [f & args]
+                 (swap! st-atom #(apply f (reconcile-local-mode % props) args)))
+          set-m! #(do (upd! ov/set-stage-mode %)
                       (when-let [f (:on-mode-change props)] (f %)))
-          t-c! #(do (swap! st-atom ov/toggle-controls)
+          t-c! #(do (upd! ov/toggle-controls)
                     (when-let [f (:on-toggle-controls props)] (f)))
-          t-p! #(do (swap! st-atom ov/toggle-paused)
+          t-p! #(do (upd! ov/toggle-paused)
                     (when-let [f (:on-toggle-paused props)] (f)))]
       [shell st set-m! t-c! t-p! props children])))
 

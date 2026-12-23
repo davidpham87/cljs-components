@@ -70,3 +70,50 @@
               fwd (roving/next-enabled-id items cur {:wrap? true})
               back (roving/prev-enabled-id items fwd {:wrap? true})]
           (= cur back))))))
+
+(deftest roving-rtl-intent-test
+  (testing ":dir :rtl swaps horizontal arrows and preserves vertical"
+    (is (= :prev (roving/key->intent
+                  "ArrowRight" {:orientation :horizontal :dir :rtl})))
+    (is (= :next (roving/key->intent
+                  "ArrowLeft" {:orientation :horizontal :dir :rtl})))
+    (is (= :next (roving/key->intent
+                  "ArrowLeft" {:orientation :both :dir :rtl})))
+    (is (= :prev (roving/key->intent
+                  "ArrowRight" {:orientation :both :dir :rtl})))
+    (is (= :next (roving/key->intent
+                  "ArrowDown" {:orientation :both :dir :rtl})))
+    (is (= :prev (roving/key->intent
+                  "ArrowUp" {:orientation :vertical :dir :rtl})))
+    (is (= :first (roving/key->intent
+                   "Home" {:orientation :horizontal :dir :rtl})))))
+
+(deftest roving-disabled-current-adjacent-test
+  (testing "disabled current-id steps to adjacent enabled item by position"
+    (let [items [{:id :a} {:id :b :disabled? true}
+                 {:id :c :disabled? true} {:id :d}]
+          end-off [{:id :a} {:id :b} {:id :c :disabled? true}]
+          start-off [{:id :a :disabled? true} {:id :b} {:id :c}]]
+      (is (= :d (roving/next-enabled-id items :b)))
+      (is (= :a (roving/prev-enabled-id items :c)))
+      (is (= :a (roving/next-enabled-id end-off :c {:wrap? true})))
+      (is (= :b (roving/next-enabled-id end-off :c {:wrap? false})))
+      (is (= :c (roving/prev-enabled-id start-off :a {:wrap? true})))
+      (is (= :b (roving/prev-enabled-id start-off :a {:wrap? false})))
+      (is (= :a (roving/next-enabled-id items :missing)))
+      (is (= :d (roving/prev-enabled-id items :missing))))))
+
+(defspec roving-disabled-current-always-lands-on-enabled 50
+  (prop/for-all [flags (gen/vector gen/boolean 1 10)
+                 idx-seed (gen/choose 0 99)
+                 wrap? gen/boolean
+                 dir (gen/elements [:ltr :rtl])
+                 k (gen/elements ["ArrowRight" "ArrowLeft" "Home" "End"])]
+    (let [items (vec (map-indexed (fn [i d?] {:id i :disabled? d?}) flags))
+          cur (mod idx-seed (count items))
+          opts {:orientation :horizontal :dir dir :wrap? wrap?}
+          enabled (set (roving/enabled-ids items opts))
+          res (roving/move items cur k opts)]
+      (if (empty? enabled)
+        (nil? res)
+        (contains? enabled res)))))
