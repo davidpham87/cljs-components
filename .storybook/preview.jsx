@@ -74,6 +74,8 @@ export const parameters = {
         ["Forms & Gems", "Overlays & Menus", "Skin Parity"],
         "P1",
         ["Inputs & Navigation", "Widgets & Pickers", "Skin Parity"],
+        "P2",
+        ["Data & Content", "Interaction & Forms", "Skin Parity"],
         "Workbench",
       ],
     },

@@ -170,4 +170,28 @@
       cljs-components.storybook.p1-widgets/SheetStory
       P1WidgetsSkinParityStory
       cljs-components.storybook.p1-widgets/P1WidgetsSkinParityStory
+      VirtualListStory
+      cljs-components.storybook.p2-data/VirtualListStory
+      DiffViewerStory
+      cljs-components.storybook.p2-data/DiffViewerStory
+      MarkdownViewStory
+      cljs-components.storybook.p2-data/MarkdownViewStory
+      StatKpiStory
+      cljs-components.storybook.p2-data/StatKpiStory
+      ChartShellStory
+      cljs-components.storybook.p2-data/ChartShellStory
+      P2DataSkinParityStory
+      cljs-components.storybook.p2-data/P2DataSkinParityStory
+      ContextMenuStory
+      cljs-components.storybook.p2-ux/ContextMenuStory
+      ToolbarStory
+      cljs-components.storybook.p2-ux/ToolbarStory
+      ScrollAreaStory
+      cljs-components.storybook.p2-ux/ScrollAreaStory
+      FormControllerStory
+      cljs-components.storybook.p2-ux/FormControllerStory
+      ResizableSplitViewStory
+      cljs-components.storybook.p2-ux/ResizableSplitViewStory
+      P2UxSkinParityStory
+      cljs-components.storybook.p2-ux/P2UxSkinParityStory
       applyTheme          cljs-components.storybook.bridge/apply-theme!}}}}}}

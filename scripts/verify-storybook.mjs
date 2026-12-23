@@ -133,6 +133,18 @@ async function run() {
       { id: "p1-widgets-pickers--sheet", sel: "button", min: 1 },
       { id: "p1-skin-parity--inputs-skin-parity", sel: '[data-slot="root"]', min: 3 },
       { id: "p1-skin-parity--widgets-skin-parity", sel: '[role="tree"]', min: 3 },
+      { id: "p2-data-content--virtual-list", sel: '[role="listitem"]', min: 5 },
+      { id: "p2-data-content--diff-viewer", sel: '[data-slot="root"]', min: 1 },
+      { id: "p2-data-content--markdown-view", sel: '[data-token="keyword"]', min: 1 },
+      { id: "p2-data-content--stat-kpi", sel: '[data-slot="value"]', min: 3 },
+      { id: "p2-data-content--chart-shell", sel: "figure", min: 1 },
+      { id: "p2-interaction-forms--context-menu", sel: '[data-slot="target"]', min: 1 },
+      { id: "p2-interaction-forms--toolbar", sel: '[role="toolbar"]', min: 1 },
+      { id: "p2-interaction-forms--scroll-area", sel: '[data-slot="viewport"]', min: 1 },
+      { id: "p2-interaction-forms--form-controller", sel: "form", min: 1 },
+      { id: "p2-interaction-forms--resizable-split-view", sel: '[role="separator"]', min: 1 },
+      { id: "p2-skin-parity--data-skin-parity", sel: '[data-slot="root"]', min: 3 },
+      { id: "p2-skin-parity--ux-skin-parity", sel: '[role="toolbar"]', min: 3 },
       { id: "workbench-live-playground--dogfood-workbench", sel: '[data-token="keyword"]', min: 1 },
     ];
     const root = page.locator("#storybook-root");
