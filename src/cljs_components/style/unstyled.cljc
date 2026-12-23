@@ -1,6 +1,7 @@
 (ns cljs-components.style.unstyled
   "Built-in :unstyled skin emitting empty classes with semantic data hooks."
-  (:require [cljs-components.style.core :as style]))
+  (:require [cljs-components.style.core :as style]
+            [cljs-components.style.unstyled-p0]))
 
 (defmethod style/resolve-skin [:unstyled :surface]
   [_ _ _]
@@ -67,7 +68,7 @@
 
 (defmethod style/resolve-skin [:unstyled :alert]
   [_ _ _]
-  {:root "" :title "" :description "" :body "" :footer ""})
+  {:root "" :title "" :dismiss "" :description "" :body "" :footer ""})
 
 (defmethod style/resolve-skin [:unstyled :progress]
   [_ _ _]
@@ -79,12 +80,12 @@
 
 (defmethod style/resolve-skin [:unstyled :table]
   [_ _ _]
-  {:container "" :table "" :caption "" :thead "" :tbody ""
-   :tr "" :th "" :sort-btn "" :td ""})
+  {:root "" :container "" :table "" :caption "" :thead "" :tbody ""
+   :tr "" :th "" :sort-btn "" :sort-icon "" :td "" :empty ""})
 
 (defmethod style/resolve-skin [:unstyled :kv-list]
   [_ _ _]
-  {:root "" :title "" :list "" :row "" :key "" :value ""})
+  {:root "" :title "" :list "" :row "" :key "" :value "" :empty ""})
 
 (defmethod style/resolve-skin [:unstyled :code-view]
   [_ _ _]
@@ -114,25 +115,27 @@
 
 (defmethod style/resolve-skin [:unstyled :tabs]
   [_ _ _]
-  {:root "" :tablist "" :tab "" :panel "" :panel-body ""})
+  {:root "" :tablist "" :tab-wrap "" :tab "" :close-btn ""
+   :add-btn "" :panel "" :panel-body ""})
 
 (defmethod style/resolve-skin [:unstyled :nav-tabs]
   [_ _ _]
-  {:root "" :list "" :item "" :link ""})
+  {:root "" :list "" :item "" :link "" :label "" :badge ""})
 
 (defmethod style/resolve-skin [:unstyled :sidebar]
   [_ _ _]
-  {:root "" :list "" :item "" :link "" :label "" :badge "" :meta ""})
+  {:root "" :list "" :item "" :link "" :icon ""
+   :label "" :badge "" :meta ""})
 
 (defmethod style/resolve-skin [:unstyled :top-bar]
   [_ _ _]
   {:root "" :menu-btn "" :brand "" :nav "" :list ""
-   :link "" :actions ""})
+   :link "" :icon "" :label "" :badge "" :actions ""})
 
 (defmethod style/resolve-skin [:unstyled :nav-drawer]
   [_ _ _]
   {:dialog "" :panel "" :header "" :brand "" :close-btn ""
-   :nav "" :list "" :link "" :footer ""})
+   :nav "" :list "" :link "" :icon "" :label "" :badge "" :footer ""})
 
 (defmethod style/resolve-skin [:unstyled :dialog]
   [_ _ _]
@@ -141,7 +144,7 @@
 
 (defmethod style/resolve-skin [:unstyled :controls]
   [_ _ _]
-  {:root "" :row "" :label "" :value "" :range ""
+  {:root "" :row "" :label "" :helper "" :value "" :range ""
    :toggle-row "" :switch "" :choice-group "" :choice-btn ""
    :reset-btn ""})
 

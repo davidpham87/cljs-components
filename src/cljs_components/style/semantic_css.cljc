@@ -1,6 +1,7 @@
 (ns cljs-components.style.semantic-css
   "Built-in :semantic-css skin using .cc-* classes driven by --cc-* tokens."
-  (:require [cljs-components.style.core :as style]))
+  (:require [cljs-components.style.core :as style]
+            [cljs-components.style.semantic-css-p0]))
 
 (defmethod style/resolve-skin [:semantic-css :surface]
   [_ _ _]
@@ -65,7 +66,7 @@
    :diag-item "cc-code-diag"})
 
 (def ^:private btn-size-cls
-  {:xs "cc-btn-xs" :sm "cc-btn-sm" :md "cc-btn-md"})
+  {:xs "cc-btn-xs" :sm "cc-btn-sm" :md "cc-btn-md" :lg "cc-btn-lg"})
 
 (def ^:private btn-var-cls
   {:primary "cc-btn-primary" :danger "cc-btn-danger"
@@ -78,16 +79,26 @@
                              (get btn-var-cls variant ""))})
 
 (defmethod style/resolve-skin [:semantic-css :help-button]
-  [_ _ _]
-  {:root "cc-help-btn"})
+  [_ _ {:keys [disabled?]}]
+  {:root (style/join-classes "cc-help-btn"
+                             (when disabled? "cc-help-btn-disabled"))})
+
+(def ^:private badge-size-cls
+  {:xs "cc-badge-xs" :sm "cc-badge-sm" :md "cc-badge-md"})
+
+(def ^:private badge-var-cls
+  {:soft "" :solid "cc-badge-solid" :outline "cc-badge-outline"})
 
 (def ^:private badge-tone-cls
   {:info "cc-badge-info" :success "cc-badge-success"
    :warning "cc-badge-warning" :danger "cc-badge-danger"})
 
 (defmethod style/resolve-skin [:semantic-css :badge]
-  [_ _ {:keys [tone]}]
-  {:root (style/join-classes "cc-badge" (get badge-tone-cls tone ""))})
+  [_ _ {:keys [tone size variant]}]
+  {:root (style/join-classes "cc-badge"
+                             (get badge-size-cls (or size :sm) "cc-badge-sm")
+                             (get badge-var-cls (or variant :soft) "")
+                             (get badge-tone-cls tone ""))})
 
 (defmethod style/resolve-skin [:semantic-css :label]
   [_ _ _]
@@ -108,22 +119,31 @@
    :warning "cc-alert-warning" :danger "cc-alert-danger"})
 
 (defmethod style/resolve-skin [:semantic-css :alert]
-  [_ _ {:keys [tone]}]
+  [_ _ {:keys [tone compact?]}]
   {:root (style/join-classes "cc-alert"
+                             (when compact? "cc-alert-compact")
                              (get alert-tone-cls (or tone :info) ""))
    :title "cc-alert-title"
+   :dismiss "cc-alert-dismiss"
    :description "cc-alert-desc"
    :body "cc-alert-body"
    :footer "cc-alert-footer"})
 
+(def ^:private progress-tone-cls
+  {:info "cc-progress-fill-info" :success "cc-progress-fill-success"
+   :warning "cc-progress-fill-warning" :danger "cc-progress-fill-danger"})
+
 (defmethod style/resolve-skin [:semantic-css :progress]
-  [_ _ _]
+  [_ _ {:keys [tone indeterminate?]}]
   {:root "cc-progress"
    :header "cc-progress-header"
    :label "cc-progress-label"
    :value "cc-progress-value"
    :track "cc-progress-track"
-   :fill "cc-progress-fill"})
+   :fill (style/join-classes
+          "cc-progress-fill"
+          (when indeterminate? "cc-progress-fill-indeterminate")
+          (get progress-tone-cls tone ""))})
 
 (defmethod style/resolve-skin [:semantic-css :card]
   [_ _ _]
@@ -135,7 +155,8 @@
 
 (defmethod style/resolve-skin [:semantic-css :table]
   [_ _ _]
-  {:container "cc-table-container"
+  {:root "cc-table-root"
+   :container "cc-table-container"
    :table "cc-table"
    :caption "cc-table-caption"
    :thead "cc-thead"
@@ -143,7 +164,9 @@
    :tr "cc-tr"
    :th "cc-th"
    :sort-btn "cc-sort-btn"
-   :td "cc-td"})
+   :sort-icon "cc-sort-icon"
+   :td "cc-td"
+   :empty "cc-table-empty"})
 
 (defmethod style/resolve-skin [:semantic-css :kv-list]
   [_ _ _]
@@ -152,7 +175,8 @@
    :list "cc-kv-list"
    :row "cc-kv-row"
    :key "cc-kv-key"
-   :value "cc-kv-val"})
+   :value "cc-kv-val"
+   :empty "cc-kv-empty"})
 
 (defmethod style/resolve-skin [:semantic-css :code-view]
   [_ _ _]
@@ -190,23 +214,26 @@
 
 (defmethod style/resolve-skin [:semantic-css :tabs]
   [_ _ _]
-  {:root "cc-tabs" :tablist "cc-tablist" :tab "cc-tab"
+  {:root "cc-tabs" :tablist "cc-tablist" :tab-wrap "cc-tab-wrap"
+   :tab "cc-tab" :close-btn "cc-tab-close-btn" :add-btn "cc-tab-add-btn"
    :panel "cc-tab-panel" :panel-body "cc-tab-panel-body"})
 
 (defmethod style/resolve-skin [:semantic-css :nav-tabs]
   [_ _ _]
   {:root "cc-nav-tabs" :list "cc-nav-tabs-list" :item ""
-   :link "cc-nav-tab-link"})
+   :link "cc-nav-tab-link" :label "cc-nav-label" :badge "cc-nav-badge"})
 
 (defmethod style/resolve-skin [:semantic-css :sidebar]
   [_ _ _]
   {:root "cc-sidebar" :list "cc-sidebar-list" :item ""
-   :link "cc-sidebar-item" :label "" :badge "cc-sidebar-badge" :meta ""})
+   :link "cc-sidebar-item" :icon "cc-nav-icon" :label "cc-nav-label"
+   :badge "cc-sidebar-badge" :meta ""})
 
 (defmethod style/resolve-skin [:semantic-css :top-bar]
   [_ _ _]
   {:root "cc-topbar" :menu-btn "cc-icon-btn" :brand "cc-topbar-brand"
    :nav "cc-topbar-nav" :list "cc-topbar-list" :link "cc-topbar-link"
+   :icon "cc-nav-icon" :label "cc-nav-label" :badge "cc-nav-badge"
    :actions "cc-topbar-actions"})
 
 (defmethod style/resolve-skin [:semantic-css :nav-drawer]
@@ -215,6 +242,7 @@
    :header "cc-drawer-header" :brand "cc-topbar-brand"
    :close-btn "cc-icon-btn" :nav "cc-drawer-nav"
    :list "cc-sidebar-list" :link "cc-sidebar-item"
+   :icon "cc-nav-icon" :label "cc-nav-label" :badge "cc-nav-badge"
    :footer "cc-drawer-footer"})
 
 (defmethod style/resolve-skin [:semantic-css :dialog]
@@ -227,7 +255,7 @@
 (defmethod style/resolve-skin [:semantic-css :controls]
   [_ _ _]
   {:root "cc-controls" :row "cc-control-row" :label "cc-control-label"
-   :value "cc-control-value" :range "cc-range"
+   :helper "cc-control-helper" :value "cc-control-value" :range "cc-range"
    :toggle-row "cc-toggle-row" :switch "cc-switch"
    :choice-group "cc-choice-group" :choice-btn "cc-choice-btn"
    :reset-btn "cc-btn cc-btn-sm"})

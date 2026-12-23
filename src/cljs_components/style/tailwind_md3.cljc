@@ -1,6 +1,7 @@
 (ns cljs-components.style.tailwind-md3
   "Built-in :tailwind-md3 skin with static Tailwind v4 utility literals."
   (:require [cljs-components.style.core :as style]
+            [cljs-components.style.tailwind-md3-p0]
             [cljs-components.style.tailwind-md3-wave2]
             [cljs-components.style.tailwind-md3-wave3]
             [cljs-components.style.tailwind-md3-wave4]))
@@ -113,17 +114,28 @@
    :highlight (str "col-start-1 row-start-1 m-0 p-3 font-mono text-xs "
                    "leading-6 whitespace-pre-wrap break-words "
                    "pointer-events-none select-none overflow-hidden")
-   :input (str "cc-code-overlay col-start-1 row-start-1 relative z-10 "
-               "m-0 h-full w-full resize-none overflow-hidden p-3 "
+   :input (str "col-start-1 row-start-1 relative z-10 "
+               "m-0 h-full w-full resize-none overflow-hidden border-0 p-3 "
                "bg-transparent font-mono text-xs leading-6 "
-               "whitespace-pre-wrap break-words focus:outline-none")
+               "whitespace-pre-wrap break-words focus:outline-none "
+               "text-transparent caret-[var(--cc-text-primary)] "
+               "[-webkit-text-fill-color:transparent] "
+               "selection:bg-[var(--cc-primary)]/30 "
+               "selection:text-transparent "
+               "selection:[-webkit-text-fill-color:transparent]")
    :diagnostics (str "flex flex-wrap gap-2 border-t "
                      "border-[var(--cc-border-subtle)] "
                      "bg-[var(--cc-surface)] px-3 py-1.5 text-xs font-mono")
-   :diag-ok "text-emerald-600 dark:text-emerald-400"
+   :diag-ok "[color:var(--cc-success)]"
    :diag-item (str "rounded border border-[var(--cc-danger)] "
                    "bg-[var(--cc-error-bg)] px-2 py-0.5 "
-                   "text-[var(--cc-danger)]")})
+                   "text-[var(--cc-danger)] "
+                   "data-[severity=warning]:border-[var(--cc-warning)] "
+                   "data-[severity=warning]:bg-[var(--cc-warning-bg)] "
+                   "data-[severity=warning]:text-[var(--cc-warning)] "
+                   "data-[severity=info]:border-[var(--cc-info)] "
+                   "data-[severity=info]:bg-[var(--cc-info-bg)] "
+                   "data-[severity=info]:text-[var(--cc-info)]")})
 
 (defmethod style/resolve-skin [:tailwind-md3 :code-input]
   [_ _ state]
