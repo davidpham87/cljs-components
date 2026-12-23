@@ -114,3 +114,48 @@
       (is (= "true" (:aria-disabled dis-link)))
       (is (= -1 (:tab-index dis-link))))))
 
+(deftest split-view-resizable-pct-test
+  (testing "ratio->pct, clamp-pct, set-pct, step-pct, and reconcile-props"
+    (let [s0 (sv/init-state {:split/id "rs" :split/ratio :1-2
+                             :split/min-pct 25 :split/max-pct 75})
+          s1 (sv/set-pct s0 10)
+          s2 (sv/step-pct s1 10)
+          s3 (sv/reconcile-props s2 {:split/pct 95})]
+      (is (= 50 (sv/ratio->pct :1-1)))
+      (is (= 33 (sv/ratio->pct :1-2)))
+      (is (= 67 (sv/ratio->pct :2-1)))
+      (is (= 25 (sv/ratio->pct :1-3)))
+      (is (= 50 (sv/clamp-pct :bad)))
+      (is (= 33 (:split/pct s0)))
+      (is (= 25 (:split/pct s1)))
+      (is (= 35 (:split/pct s2)))
+      (is (= 75 (:split/pct s3))))))
+
+(deftest split-view-handle-keys-and-aria-test
+  (testing "handle-key-intent steps/resets and build-handle-attrs emits ARIA"
+    (let [s0 (sv/init-state {:split/id "hk" :split/ratio :2-1 :split/pct 50})
+          attrs (sv/build-handle-attrs s0 {:split/handle-label "Resize split"})]
+      (is (= 45 (:split/pct (sv/handle-key-intent s0 "ArrowLeft"))))
+      (is (= 60 (:split/pct (sv/handle-key-intent s0 "ArrowRight" true))))
+      (is (= 20 (:split/pct (sv/handle-key-intent s0 "Home"))))
+      (is (= 80 (:split/pct (sv/handle-key-intent s0 "End"))))
+      (is (= 67 (:split/pct (sv/handle-key-intent s0 "Enter"))))
+      (is (nil? (sv/handle-key-intent s0 "Escape")))
+      (is (= "separator" (:role attrs)))
+      (is (= 0 (:tab-index attrs)))
+      (is (= "vertical" (:aria-orientation attrs)))
+      (is (= 50 (:aria-valuenow attrs)))
+      (is (= 20 (:aria-valuemin attrs)))
+      (is (= 80 (:aria-valuemax attrs)))
+      (is (= "Resize split" (:aria-label attrs))))))
+
+(defspec split-view-pct-always-clamped 50
+  (prop/for-all [pct (gen/choose -50 150)
+                 lo (gen/choose 10 40)
+                 hi (gen/choose 60 90)
+                 delta (gen/choose -100 100)]
+    (let [s0 (sv/init-state {:split/id "p" :split/min-pct lo :split/max-pct hi})
+          s1 (-> s0 (sv/set-pct pct) (sv/step-pct delta))]
+      (and (sv/valid-state? s1)
+           (<= lo (:split/pct s1) hi)))))
+

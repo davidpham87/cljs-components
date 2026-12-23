@@ -63,11 +63,14 @@
    :1-3 "lg:data-[side=left]:w-1/4 lg:data-[side=right]:w-3/4"})
 
 (defn- tw-split-pane
-  [{:split/keys [ratio desktop-mode]}]
-  (let [r-cls (if (= :split (or desktop-mode :split))
+  [{:split/keys [ratio desktop-mode resizable?]}]
+  (let [split? (= :split (or desktop-mode :split))
+        r-cls (if (and split? (not resizable?))
                 (get split-ratio-cls (or ratio :1-2)
                      (:1-2 split-ratio-cls))
-                "")]
+                "")
+        sep-cls (when-not resizable?
+                  "lg:data-[desktop-mode=split]:data-[side=left]:border-r")]
     (style/join-classes
      "min-h-0 overflow-auto p-4"
      "data-[mobile-active=false]:hidden"
@@ -76,9 +79,21 @@
      "lg:data-[desktop-mode=right]:data-[side=left]:hidden"
      "lg:data-[desktop-mode=left]:data-[side=left]:w-full"
      "lg:data-[desktop-mode=right]:data-[side=right]:w-full"
-     "lg:data-[desktop-mode=split]:data-[side=left]:border-r"
+     sep-cls
      "lg:data-[side=left]:border-[var(--cc-border-subtle)]"
      r-cls)))
+
+(def ^:private tw-split-handle
+  (str "hidden lg:flex items-center justify-center w-2 shrink-0 "
+       "cursor-col-resize touch-none select-none "
+       "bg-transparent hover:bg-[var(--cc-state-hover)] "
+       "focus-visible:outline-2 focus-visible:outline-offset-[-2px] "
+       "focus-visible:outline-[var(--cc-focus-ring)] "
+       "data-[desktop-mode=left]:hidden "
+       "data-[desktop-mode=right]:hidden "
+       "after:content-[''] after:h-8 after:w-0.5 after:rounded-full "
+       "after:bg-[var(--cc-border)] "
+       "hover:after:bg-[var(--cc-primary)]"))
 
 (def ^:private tw-split-base-slots
   {:root (str "flex flex-col h-full w-full overflow-hidden "
@@ -107,11 +122,21 @@
                   "text-[var(--cc-text-secondary)] "
                   "aria-pressed:bg-[var(--cc-surface-high)] "
                   "aria-pressed:text-[var(--cc-text-accent)]")
-   :panes "flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden"})
+   :panes "flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden"
+   :handle tw-split-handle})
 
 (defmethod style/resolve-skin [:tailwind-md3 :split-view]
   [_ _ state]
-  (assoc tw-split-base-slots :pane (tw-split-pane state)))
+  (let [grid? (and (:split/resizable? state)
+                   (= :split (or (:split/desktop-mode state) :split)))
+        panes-cls (if grid?
+                    (str "flex flex-col lg:grid "
+                         "lg:grid-cols-[var(--cc-split-pct)_auto_1fr] "
+                         "flex-1 min-h-0 overflow-hidden")
+                    (:panes tw-split-base-slots))]
+    (assoc tw-split-base-slots
+           :panes panes-cls
+           :pane (tw-split-pane state))))
 
 (def ^:private tw-tab-link
   (str "relative flex-none inline-flex items-center gap-1.5 px-3.5 py-2.5 "
