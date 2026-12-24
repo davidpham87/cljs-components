@@ -62,70 +62,74 @@
        (when shortcut [:span (style/slot-attrs slots :shortcut) shortcut])])))
 
 (defn- render-menu-popup
-  [slots {:context-menu/keys [x y] :as st} items handlers props target-ref]
+  [slots {:context-menu/keys [x y] :as st} items
+   {:keys [on-select on-menu-key on-activate]} props target-ref]
   (let [pos-style {:left (str x "px") :top (str y "px")}
-        on-sel (fn [it] ((:on-select handlers) it target-ref))
+        on-sel (fn [it] (on-select it target-ref))
         m-attrs (merge (style/slot-attrs slots :menu nil
                                          (cm/build-menu-attrs st props))
                        {:style pos-style
-                        :on-key-down #((:on-menu-key handlers) % target-ref)})]
+                        :on-key-down #(on-menu-key % target-ref)})]
     [:div m-attrs
-     (map #(render-item slots st % on-sel (:on-activate handlers)) items)]))
+     (map #(render-item slots st % on-sel on-activate) items)]))
 
 (defn- render-view
-  [st items handlers props children]
+  [{:menu/keys [open?] :as st} items
+   {:keys [on-close on-context-menu on-target-key] :as handlers}
+   props children]
   (r/with-let [root-ref (atom nil)
                target-ref (atom nil)
                outside-fn (atom nil)]
     (detach-outside! @outside-fn)
-    (reset! outside-fn (when (:menu/open? st)
-                         (attach-outside! root-ref (:on-close handlers))))
+    (reset! outside-fn (when open?
+                         (attach-outside! root-ref on-close)))
     (let [slots (style/resolve-slots props :context-menu st)
-          ds {:data-state (if (:menu/open? st) "open" "closed")}]
+          ds {:data-state (if open? "open" "closed")}]
       [:div (merge (style/slot-attrs slots :root ds)
                    {:ref #(reset! root-ref %)})
        (into [:div (merge (style/slot-attrs slots :target ds {:tab-index 0})
                           {:ref #(reset! target-ref %)
-                           :on-context-menu (:on-context-menu handlers)
-                           :on-key-down (:on-target-key handlers)})]
+                           :on-context-menu on-context-menu
+                           :on-key-down on-target-key})]
              children)
        (render-menu-popup slots st items handlers props target-ref)])
     (finally (detach-outside! @outside-fn))))
 
 (defn- notify-select
-  [props item]
-  (when-let [f (:on-select props)]
-    (f (:item/id item) item)))
+  [{:keys [on-select]} {:item/keys [id] :as item}]
+  (when on-select
+    (on-select id item)))
 
 (defn- rf-menu-key!
-  [rf-id st items props ^js e target-ref]
+  [rf-id {:menu/keys [id] :as st} items props ^js e target-ref]
   (when-not (and (modifier-chord? e) (= 1 (count (.-key e))))
     (let [now (js/Date.now)
-          res (cm/on-menu-key-down st items (.-key e) now)]
-      (when (:prevent-default? res) (.preventDefault e))
+          {:keys [prevent-default? action item focus-id restore-focus?]}
+          (cm/on-menu-key-down st items (.-key e) now)]
+      (when prevent-default? (.preventDefault e))
       (rf/dispatch-sync [::rf-cm/key-down rf-id items (.-key e) now props])
-      (when (and (= :select (:action res)) (:item res))
-        (notify-select props (:item res)))
-      (when-let [fid (:focus-id res)] (focus-item! (:menu/id st) fid))
-      (when (:restore-focus? res) (focus-target! target-ref)))))
+      (when (and (= :select action) item)
+        (notify-select props item))
+      (when focus-id (focus-item! id focus-id))
+      (when restore-focus? (focus-target! target-ref)))))
 
 (defn- rf-context-open!
-  [rf-id st items props ^js e]
+  [rf-id {:menu/keys [id] :as st} items props ^js e]
   (.preventDefault e)
   (rf/dispatch-sync [::rf-cm/open-at rf-id items (.-clientX e) (.-clientY e)
                      (viewport-bounds) props])
-  (js/setTimeout #(focus-item! (:menu/id st)
-                               (first (menu/enabled-ids items))) 0))
+  (js/setTimeout #(focus-item! id (first (menu/enabled-ids items))) 0))
 
 (defn- rf-target-key!
-  [rf-id st items props ^js e]
+  [rf-id {:menu/keys [id] :as st} items props ^js e]
   (let [ke {:key (.-key e) :shift? (boolean (.-shiftKey e))}
-        res (cm/on-target-key-down st items ke (viewport-bounds))]
-    (when (:prevent-default? res)
+        {:keys [prevent-default? focus-id]}
+        (cm/on-target-key-down st items ke (viewport-bounds))]
+    (when prevent-default?
       (.preventDefault e)
       (rf/dispatch-sync [::rf-cm/open-at rf-id items 16 16
                          (viewport-bounds) props])
-      (js/setTimeout #(focus-item! (:menu/id st) (:focus-id res)) 0))))
+      (js/setTimeout #(focus-item! id focus-id) 0))))
 
 (defn- rf-handlers
   [rf-id st items props]
@@ -142,29 +146,32 @@
 (defn- local-menu-key!
   [st-atom items props ^js e target-ref]
   (when-not (and (modifier-chord? e) (= 1 (count (.-key e))))
-    (let [res (cm/on-menu-key-down @st-atom items (.-key e) (js/Date.now))]
-      (when (:prevent-default? res) (.preventDefault e))
-      (reset! st-atom (:state res))
-      (when (and (= :select (:action res)) (:item res))
-        (notify-select props (:item res)))
-      (when-let [fid (:focus-id res)] (focus-item! (:menu/id @st-atom) fid))
-      (when (:restore-focus? res) (focus-target! target-ref)))))
+    (let [{:keys [prevent-default? state action item focus-id restore-focus?]}
+          (cm/on-menu-key-down @st-atom items (.-key e) (js/Date.now))]
+      (when prevent-default? (.preventDefault e))
+      (reset! st-atom state)
+      (when (and (= :select action) item)
+        (notify-select props item))
+      (when focus-id (focus-item! (:menu/id @st-atom) focus-id))
+      (when restore-focus? (focus-target! target-ref)))))
 
 (defn- local-context-open!
   [st-atom items ^js e]
   (.preventDefault e)
-  (let [nxt (swap! st-atom cm/open-at items (.-clientX e) (.-clientY e)
-                   (viewport-bounds))]
-    (js/setTimeout #(focus-item! (:menu/id nxt) (:menu/active-id nxt)) 0)))
+  (let [{:menu/keys [id active-id] :as nxt}
+        (swap! st-atom cm/open-at items (.-clientX e) (.-clientY e)
+               (viewport-bounds))]
+    (js/setTimeout #(focus-item! id active-id) 0)))
 
 (defn- local-target-key!
   [st-atom items ^js e]
   (let [ke {:key (.-key e) :shift? (boolean (.-shiftKey e))}
-        res (cm/on-target-key-down @st-atom items ke (viewport-bounds))]
-    (when (:prevent-default? res)
+        {:keys [prevent-default? state focus-id]}
+        (cm/on-target-key-down @st-atom items ke (viewport-bounds))]
+    (when prevent-default?
       (.preventDefault e)
-      (reset! st-atom (:state res))
-      (js/setTimeout #(focus-item! (:menu/id @st-atom) (:focus-id res)) 0))))
+      (reset! st-atom state)
+      (js/setTimeout #(focus-item! (:menu/id @st-atom) focus-id) 0))))
 
 (defn- local-handlers
   [st-atom items props]
@@ -188,10 +195,10 @@
 
 (defn context-menu
   "Renders an accessible right-click / Shift+F10 context menu."
-  [props & children]
-  (let [items (vec (or (:menu/items props) []))]
-    (if-let [rf-id (:rf/id props)]
-      [context-menu-reframe rf-id items props children]
+  [{:menu/keys [items] rf-id :rf/id :as props} & children]
+  (let [items-vec (vec (or items []))]
+    (if rf-id
+      [context-menu-reframe rf-id items-vec props children]
       (r/with-let [st-atom (r/atom (cm/init-state props))]
-        (render-view @st-atom items (local-handlers st-atom items props)
+        (render-view @st-atom items-vec (local-handlers st-atom items-vec props)
                      props children)))))
