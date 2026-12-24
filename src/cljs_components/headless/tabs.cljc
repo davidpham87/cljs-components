@@ -47,18 +47,17 @@
 
 (defn init-state
   "Constructs initial tabs state, choosing first enabled tab if omitted."
-  [props]
-  (let [ids (enabled-ids (:tabs/items props))
+  [{:tabs/keys [id items active-id default-active-id activation]}]
+  (let [ids (enabled-ids items)
         valid-ids (set ids)
-        raw-active (or (:tabs/active-id props)
-                       (:tabs/default-active-id props))
+        raw-active (or active-id default-active-id)
         active (if (contains? valid-ids raw-active) raw-active (first ids))
-        act-mode (if (= :manual (:tabs/activation props)) :manual :auto)]
-    {:tabs/id (or (:tabs/id props) "cc-tabs")
+        act-mode (if (= :manual activation) :manual :auto)]
+    {:tabs/id (or id "cc-tabs")
      :tabs/active-id active
      :tabs/focused-id active
      :tabs/activation act-mode
-     :tabs/last-external (:tabs/active-id props)}))
+     :tabs/last-external active-id}))
 
 (defn select-tab
   "Selects and focuses tab-id if it is enabled."
@@ -71,8 +70,8 @@
 
 (defn reconcile-external
   "Syncs controlled external :tabs/active-id when it changes."
-  [state items ext-id]
-  (if (= ext-id (:tabs/last-external state))
+  [{:tabs/keys [last-external] :as state} items ext-id]
+  (if (= ext-id last-external)
     state
     (let [s1 (assoc state :tabs/last-external ext-id)]
       (if (some #{ext-id} (enabled-ids items))
@@ -94,46 +93,43 @@
   (roving/key->intent key-name {:orientation (or orientation :horizontal)}))
 
 (defn- move-focus
-  [state items cur dir]
+  [{:tabs/keys [activation] :as state} items cur dir]
   (let [nxt (next-enabled-id items cur dir)
         s1 (assoc state :tabs/focused-id nxt)
-        s2 (if (= :auto (:tabs/activation state))
+        s2 (if (= :auto activation)
              (assoc s1 :tabs/active-id nxt)
              s1)]
     {:state s2 :focus-id nxt :prevent-default? true}))
 
 (defn on-key-down
   "Pure keyboard transition returning {:state :focus-id :prevent-default?}."
-  [state items key-name orientation]
-  (let [cur (or (:tabs/focused-id state) (:tabs/active-id state))
+  [{:tabs/keys [focused-id active-id activation] :as state}
+   items key-name orientation]
+  (let [cur (or focused-id active-id)
         dir (key->dir key-name orientation)]
     (cond
       dir (move-focus state items cur dir)
-      (and (= :manual (:tabs/activation state)) (#{"Enter" " "} key-name))
+      (and (= :manual activation) (#{"Enter" " "} key-name))
       {:state (select-tab state items cur) :focus-id cur :prevent-default? true}
       :else {:state state :focus-id nil :prevent-default? false})))
 
 (defn build-tablist-attrs
   "Builds ARIA tablist container attributes."
-  [state props]
-  (let [orient (if (= :vertical (:tabs/orientation props))
-                 "vertical"
-                 "horizontal")]
+  [{:tabs/keys [id]} {:tabs/keys [orientation aria-label]}]
+  (let [orient (if (= :vertical orientation) "vertical" "horizontal")]
     (cond-> {:role "tablist"
              :aria-orientation orient}
-      (:tabs/aria-label props)
-      (assoc :aria-label (:tabs/aria-label props))
-      (:tabs/id state)
-      (assoc :data-tabs-id (:tabs/id state)))))
+      aria-label (assoc :aria-label aria-label)
+      id (assoc :data-tabs-id id))))
 
 (defn build-tab-attrs
   "Builds WAI-ARIA tab button attributes (no aria-controls per modern guide)."
-  [state item]
-  (let [tid (:tab/id item)
-        active? (= tid (:tabs/active-id state))
-        focus? (= tid (or (:tabs/focused-id state) (:tabs/active-id state)))
-        dis? (boolean (:tab/disabled? item))]
-    {:id (tab-dom-id (:tabs/id state) tid)
+  [{:tabs/keys [id active-id focused-id]}
+   {tid :tab/id disabled? :tab/disabled?}]
+  (let [active? (= tid active-id)
+        focus? (= tid (or focused-id active-id))
+        dis? (boolean disabled?)]
+    {:id (tab-dom-id id tid)
      :type "button"
      :role "tab"
      :disabled dis?
@@ -143,12 +139,11 @@
 
 (defn build-panel-attrs
   "Builds tabpanel attributes; keeps tabindex=0 only on active panel."
-  [state item]
-  (let [tid (:tab/id item)
-        active? (= tid (:tabs/active-id state))]
-    (cond-> {:id (panel-dom-id (:tabs/id state) tid)
+  [{:tabs/keys [id active-id]} {tid :tab/id}]
+  (let [active? (= tid active-id)]
+    (cond-> {:id (panel-dom-id id tid)
              :role "tabpanel"
-             :aria-labelledby (tab-dom-id (:tabs/id state) tid)
+             :aria-labelledby (tab-dom-id id tid)
              :data-state (if active? "active" "inactive")}
       active? (assoc :tab-index 0)
       (not active?) (assoc :hidden true))))

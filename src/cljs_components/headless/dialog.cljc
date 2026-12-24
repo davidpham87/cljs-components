@@ -25,10 +25,9 @@
 
 (defn init-state
   "Constructs initial dialog state from props."
-  [props]
-  {:dialog/id (or (:dialog/id props) "cc-dialog")
-   :dialog/open? (boolean (or (:dialog/open? props)
-                              (:dialog/default-open? props)))
+  [{:dialog/keys [id open? default-open?]}]
+  {:dialog/id (or id "cc-dialog")
+   :dialog/open? (boolean (or open? default-open?))
    :dialog/return-value ""})
 
 (defn open-dialog
@@ -49,18 +48,15 @@
 
 (defn build-dialog-attrs
   "Builds native <dialog> attributes; emits :role only when specified."
-  [state props]
-  (let [id (:dialog/id state)
-        closedby (:dialog/closedby props)
-        role (:dialog/role props)
-        has-title? (some? (:dialog/title props))
-        has-desc? (some? (:dialog/description props))]
+  [{:dialog/keys [id open?]}
+   {:dialog/keys [closedby role title description aria-label]}]
+  (let [has-title? (some? title)
+        has-desc? (some? description)]
     (cond-> {:id id
-             :data-state (if (:dialog/open? state) "open" "closed")}
+             :data-state (if open? "open" "closed")}
       role (assoc :role (name role))
       has-title? (assoc :aria-labelledby (title-id id))
-      (and (not has-title?) (:dialog/aria-label props))
-      (assoc :aria-label (:dialog/aria-label props))
+      (and (not has-title?) aria-label) (assoc :aria-label aria-label)
       has-desc? (assoc :aria-describedby (desc-id id))
       (#{:any :closerequest :none} closedby)
       (assoc :closedby (name closedby)))))

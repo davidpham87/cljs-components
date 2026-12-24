@@ -11,9 +11,8 @@
   #{:h1 :h2 :h3 :h4 :h5 :h6})
 
 (defn- heading-tag
-  [props default-tag]
-  (let [lvl (:dialog/heading-level props)]
-    (if (contains? heading-tags lvl) lvl default-tag)))
+  [{lvl :dialog/heading-level} default-tag]
+  (if (contains? heading-tags lvl) lvl default-tag))
 
 (defn- sync-native-dialog!
   [^js el open? modal?]
@@ -56,23 +55,23 @@
     (when (fn? on-close) (on-close ""))))
 
 (defn- render-dialog-content
-  [slots state props el-ref on-close children]
-  (let [id (:dialog/id state)
-        h-tag (heading-tag props :h1)]
+  [slots {id :dialog/id} {:dialog/keys [title description footer] :as props}
+   el-ref on-close children]
+  (let [h-tag (heading-tag props :h1)]
     [:<>
      [:div (style/slot-attrs slots :header)
-      (when-let [t (:dialog/title props)]
-        [h-tag (style/slot-attrs slots :title nil {:id (dlg/title-id id)}) t])
+      (when title
+        [h-tag (style/slot-attrs slots :title nil {:id (dlg/title-id id)})
+         title])
       [:button (merge (style/slot-attrs slots :close-btn nil
                                         {:type "button"
                                          :aria-label "Close dialog"})
-                      {:on-click #(request-close! el-ref on-close)})
-       "×"]]
-     (when-let [d (:dialog/description props)]
-       [:p (style/slot-attrs slots :description nil {:id (dlg/desc-id id)}) d])
+                      {:on-click #(request-close! el-ref on-close)}) "×"]]
+     (when description
+       [:p (style/slot-attrs slots :description nil {:id (dlg/desc-id id)})
+        description])
      (into [:div (style/slot-attrs slots :body)] children)
-     (when-let [f (:dialog/footer props)]
-       [:div (style/slot-attrs slots :footer) f])]))
+     (when footer [:div (style/slot-attrs slots :footer) footer])]))
 
 (defn- light-dismiss-handlers
   [light-dismiss? pressed-out]
@@ -88,19 +87,20 @@
        (.close (.-currentTarget e))))})
 
 (defn- dialog-attrs
-  [slots state props el-ref on-close pressed-out]
-  (let [open? (boolean (:dialog/open? state))
-        modal? (not= false (:dialog/modal? props))
-        closedby (:dialog/closedby props)
-        light-dismiss? (and modal? (= :any closedby)
+  [slots {:dialog/keys [open?] :as state}
+   {:dialog/keys [modal? closedby] cls :class :as props}
+   el-ref on-close pressed-out]
+  (let [is-open? (boolean open?)
+        is-modal? (not= false modal?)
+        light-dismiss? (and is-modal? (= :any closedby)
                             (not (closedby-supported?)))
-        dlg-cls (style/join-classes (:dialog slots) (:class props))
+        dlg-cls (style/join-classes (:dialog slots) cls)
         slots' (cond-> slots (seq dlg-cls) (assoc :dialog dlg-cls))]
     (merge (style/slot-attrs slots' :dialog nil
                              (dlg/build-dialog-attrs state props))
            {:ref (fn [el]
                    (reset! el-ref el)
-                   (sync-native-dialog! el open? modal?))
+                   (sync-native-dialog! el is-open? is-modal?))
             :on-cancel #(when (= :none closedby) (.preventDefault %))
             :on-close #(handle-native-close! % on-close)}
            (light-dismiss-handlers light-dismiss? pressed-out))))
@@ -115,35 +115,31 @@
        (render-dialog-content slots state props el-ref on-close children)])))
 
 (defn- modal-dialog-reframe
-  [rf-id props children]
+  [rf-id {:keys [on-close] :as props} children]
   (r/with-let [_ (rf/dispatch-sync [::rf-dlg/init rf-id props])]
     (let [st (or @(rf/subscribe [::rf-dlg/state rf-id])
                  (dlg/init-state props))
-          on-close (fn [rv]
-                     (rf/dispatch-sync [::rf-dlg/close rf-id rv props])
-                     (when-let [f (:on-close props)] (f rv)))]
-      (render-dialog st on-close props children))
+          handle-close (fn [rv]
+                         (rf/dispatch-sync [::rf-dlg/close rf-id rv props])
+                         (when on-close (on-close rv)))]
+      (render-dialog st handle-close props children))
     (finally (rf/dispatch [::rf-dlg/dispose rf-id]))))
 
 (defn modal-dialog
   "Renders a native <dialog> (modal by default, :dialog/modal? false, :rf/id)."
-  [props & children]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :keys [on-close] :as props} & children]
+  (if rf-id
     [modal-dialog-reframe rf-id props children]
-    (let [st (dlg/init-state props)]
-      (render-dialog st (:on-close props) props children))))
+    (render-dialog (dlg/init-state props) on-close props children)))
 
 (defn- confirm-footer
-  [props]
-  (let [sk (:skin props)
-        tone (or (:confirm/tone props) :primary)
-        c-lbl (or (:confirm/label props) "Confirm")
-        x-lbl (or (:cancel/label props) "Cancel")]
-    [:form {:method "dialog" :style {:display "flex" :gap "8px"}}
-     [btn-ui/button {:skin sk :type "submit" :value "cancel"
-                     :auto-focus true} x-lbl]
-     [btn-ui/button {:skin sk :variant tone :type "submit"
-                     :value "confirm"} c-lbl]]))
+  [{sk :skin :confirm/keys [tone label] cancel-lbl :cancel/label}]
+  [:form {:method "dialog" :style {:display "flex" :gap "8px"}}
+   [btn-ui/button {:skin sk :type "submit" :value "cancel" :auto-focus true}
+    (or cancel-lbl "Cancel")]
+   [btn-ui/button {:skin sk :variant (or tone :primary) :type "submit"
+                   :value "confirm"}
+    (or label "Confirm")]])
 
 (defn- confirm-on-close
   [{:keys [on-confirm on-cancel on-close]}]
@@ -155,15 +151,12 @@
 
 (defn confirm-dialog
   "Alertdialog preset with safe Cancel focus and :on-confirm/:on-cancel."
-  [props & children]
+  [{:dialog/keys [role closedby heading-level footer] :as props} & children]
   (let [merged (-> props
-                   (assoc :dialog/role (or (:dialog/role props) :alertdialog)
-                          :dialog/closedby (or (:dialog/closedby props)
-                                               :closerequest)
-                          :dialog/heading-level
-                          (or (:dialog/heading-level props) :h2)
-                          :dialog/footer (or (:dialog/footer props)
-                                             (confirm-footer props))
+                   (assoc :dialog/role (or role :alertdialog)
+                          :dialog/closedby (or closedby :closerequest)
+                          :dialog/heading-level (or heading-level :h2)
+                          :dialog/footer (or footer (confirm-footer props))
                           :on-close (confirm-on-close props))
                    (dissoc :confirm/label :cancel/label :confirm/tone
                            :on-confirm :on-cancel))]

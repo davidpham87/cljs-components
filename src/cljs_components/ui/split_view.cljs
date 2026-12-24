@@ -7,11 +7,11 @@
             [reagent.core :as r]))
 
 (defn- handle-mobile-key!
-  [state side set-tab! ^js e]
+  [{:split/keys [id]} side set-tab! ^js e]
   (when-let [next-side (sv/mobile-tab-key-intent side (.-key e))]
     (.preventDefault e)
     (set-tab! next-side)
-    (let [tid (sv/tab-id (:split/id state) next-side)]
+    (let [tid (sv/tab-id id next-side)]
       (when-let [el (.getElementById js/document tid)]
         (.focus el)))))
 
@@ -67,12 +67,12 @@
         (set-pct! (* 100 (/ (- (.-clientX e) (.-left rect)) w)))))))
 
 (defn- handle-events
-  [state panes-el dragging? set-pct!]
+  [{:split/keys [ratio] :as state} panes-el dragging? set-pct!]
   {:on-pointer-down #(handle-pointer-down! dragging? %)
    :on-pointer-move #(handle-pointer-move! dragging? panes-el set-pct! %)
    :on-pointer-up #(release-drag! dragging? %)
    :on-pointer-cancel #(reset! dragging? false)
-   :on-double-click #(set-pct! (sv/ratio->pct (:split/ratio state)))
+   :on-double-click #(set-pct! (sv/ratio->pct ratio))
    :on-key-down (fn [^js e]
                   (when-let [nxt (sv/handle-key-intent
                                   state (.-key e) (boolean (.-shiftKey e)))]
@@ -86,29 +86,30 @@
                (handle-events state panes-el dragging? set-pct!))])
 
 (defn- panes-attrs
-  [slots state resizable? set-panes!]
-  (let [pct (or (:split/pct state) (sv/ratio->pct (:split/ratio state)))
-        inline-grid? (and resizable? (= :split (:split/desktop-mode state)))]
+  [slots {:split/keys [pct ratio desktop-mode]} resizable? set-panes!]
+  (let [eff-pct (or pct (sv/ratio->pct ratio))
+        inline-grid? (and resizable? (= :split desktop-mode))]
     (style/slot-attrs
      slots :panes nil
      (cond-> {:ref set-panes!}
-       inline-grid? (assoc :style {"--cc-split-pct" (str pct "%")})))))
+       inline-grid? (assoc :style {"--cc-split-pct" (str eff-pct "%")})))))
 
 (defn- render-split
-  [state set-tab! set-mode! set-pct! panes-el dragging? set-panes! props l r]
-  (let [resizable? (boolean (:split/resizable? props))
-        sk-state (assoc state :split/resizable? resizable?)
-        slots (style/resolve-slots props :split-view sk-state)
-        left-lbl (or (:split/left-label props) "Workspace")
-        right-lbl (or (:split/right-label props) "Details")
-        ratio-str (name (:split/ratio state))]
-    [:div (style/slot-attrs slots :root nil {:data-ratio ratio-str})
+  [{:split/keys [ratio] :as state} set-tab! set-mode! set-pct!
+   panes-el dragging? set-panes!
+   {:split/keys [resizable? left-label right-label] :as props} l r]
+  (let [res? (boolean resizable?)
+        slots (style/resolve-slots props :split-view
+                                   (assoc state :split/resizable? res?))
+        left-lbl (or left-label "Workspace")
+        right-lbl (or right-label "Details")]
+    [:div (style/slot-attrs slots :root nil {:data-ratio (name ratio)})
      (mobile-tab-bar slots state left-lbl right-lbl set-tab!)
      (desktop-mode-bar slots state left-lbl right-lbl set-mode!)
-     [:div (panes-attrs slots state resizable? set-panes!)
+     [:div (panes-attrs slots state res? set-panes!)
       [:div (style/slot-attrs slots :pane nil
                               (sv/build-pane-attrs state :left)) l]
-      (when resizable?
+      (when res?
         (render-handle slots state props panes-el dragging? set-pct!))
       [:div (style/slot-attrs slots :pane nil
                               (sv/build-pane-attrs state :right)) r]]]))
@@ -118,11 +119,11 @@
   (when (fn? f) (f v)))
 
 (defn- clamp-for
-  [st pct]
-  (sv/clamp-pct pct (:split/min-pct st) (:split/max-pct st)))
+  [{:split/keys [min-pct max-pct]} pct]
+  (sv/clamp-pct pct min-pct max-pct))
 
 (defn- split-reframe
-  [rf-id props left right]
+  [rf-id {:keys [on-tab-change on-mode-change on-pct-change] :as props} l r]
   (r/with-let [_ (rf/dispatch-sync [::rf-sv/init rf-id props])
                panes-el (atom nil)
                dragging? (atom false)
@@ -131,34 +132,33 @@
           st (sv/reconcile-props raw props)
           set-tab! #(do (rf/dispatch-sync
                          [::rf-sv/set-mobile-tab rf-id % props])
-                        (fire-cb (:on-tab-change props) %))
+                        (fire-cb on-tab-change %))
           set-mode! #(do (rf/dispatch-sync
                           [::rf-sv/set-desktop-mode rf-id % props])
-                         (fire-cb (:on-mode-change props) %))
+                         (fire-cb on-mode-change %))
           set-pct! #(let [cl (clamp-for st %)]
                       (rf/dispatch-sync [::rf-sv/set-pct rf-id cl props])
-                      (fire-cb (:on-pct-change props) cl))]
+                      (fire-cb on-pct-change cl))]
       (render-split st set-tab! set-mode! set-pct! panes-el dragging?
-                    set-panes! props left right))
+                    set-panes! props l r))
     (finally (rf/dispatch [::rf-sv/dispose rf-id]))))
 
 (defn- split-local
-  [props left right]
+  [{:keys [on-tab-change on-mode-change on-pct-change] :as props} l r]
   (r/with-let [st-atom (r/atom (sv/init-state props))
                panes-el (atom nil)
                dragging? (atom false)
                set-panes! #(reset! panes-el %)]
     (let [st (sv/reconcile-props @st-atom props)
           set-tab! #(do (swap! st-atom sv/set-mobile-tab %)
-                        (fire-cb (:on-tab-change props) %))
+                        (fire-cb on-tab-change %))
           set-mode! #(do (swap! st-atom sv/set-desktop-mode %)
-                         (fire-cb (:on-mode-change props) %))
-          set-pct! #(let [cl (sv/clamp-pct % (:split/min-pct st)
-                                           (:split/max-pct st))]
+                         (fire-cb on-mode-change %))
+          set-pct! #(let [cl (clamp-for st %)]
                       (swap! st-atom sv/set-pct cl)
-                      (fire-cb (:on-pct-change props) cl))]
+                      (fire-cb on-pct-change cl))]
       (render-split st set-tab! set-mode! set-pct! panes-el dragging?
-                    set-panes! props left right))))
+                    set-panes! props l r))))
 
 (defn split-view
   "Renders an isolated two-pane split view (controlled, local, or :rf/id)."

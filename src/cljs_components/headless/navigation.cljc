@@ -16,10 +16,10 @@
 
 (defn init-state
   "Constructs initial navigation state from props."
-  [props]
-  {:nav/id (or (:nav/id props) "cc-nav")
-   :nav/active-id (:nav/active-id props)
-   :nav/drawer-open? (boolean (:nav/drawer-open? props))})
+  [{:nav/keys [id active-id drawer-open?]}]
+  {:nav/id (or id "cc-nav")
+   :nav/active-id active-id
+   :nav/drawer-open? (boolean drawer-open?)})
 
 (defn select-item
   "Updates active item id and closes any open navigation drawer."
@@ -40,11 +40,9 @@
 
 (defn build-nav-link-attrs
   "Builds anchor or button nav attributes using aria-current=page."
-  [item active-id]
-  (let [id (:nav/id item)
-        active? (= id active-id)
-        href (:nav/href item)
-        dis? (boolean (:nav/disabled? item))]
+  [{:nav/keys [id href disabled?]} active-id]
+  (let [active? (= id active-id)
+        dis? (boolean disabled?)]
     (if href
       (cond-> {:data-state (if active? "active" "inactive")}
         (not dis?) (assoc :href href)
@@ -57,12 +55,11 @@
 
 (defn build-menu-trigger-attrs
   "Builds ARIA attributes for a button that opens/toggles a nav drawer."
-  [state props]
-  (let [open? (boolean (:nav/drawer-open? state))
-        lbl (or (:nav/menu-label props) "Navigation")]
+  [{:nav/keys [id drawer-open?]} {:nav/keys [menu-label]}]
+  (let [lbl (or menu-label "Navigation")]
     {:type "button"
-     :aria-expanded open?
-     :aria-controls (drawer-id (:nav/id state))
+     :aria-expanded (boolean drawer-open?)
+     :aria-controls (drawer-id id)
      :aria-label lbl
      :title lbl}))
 
