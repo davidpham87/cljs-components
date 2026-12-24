@@ -174,11 +174,10 @@
      :state-override (when (and sub-res (not raw-sub?)) sub-res)}))
 
 (defn- local-controller
-  [props render-fn]
+  [{rf-ev :rf/event :rf/keys [sub] :as props} render-fn]
   (r/with-let [st-atom (r/atom (ti/init-state props))
                timer-atom (atom nil)]
-    (let [sub-res (rf-sub-ext-val (:rf/sub props))
-          rf-ev (:rf/event props)
+    (let [sub-res (rf-sub-ext-val sub)
           p (cond-> props
               (and rf-ev (not (:on-commit props)))
               (assoc :on-commit #(rf/dispatch (conj rf-ev %))))
@@ -193,13 +192,13 @@
 
 (defn with-input-controller
   "Runs render-fn with [state handlers] in Re-frame, :rf/sub, or Controlled."
-  [props render-fn]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :rf/keys [sub] :as props} render-fn]
+  (if rf-id
     (r/with-let [_ (rf/dispatch-sync [::rf-in/init rf-id props])]
       (when (contains? props :input/value)
         (let [ext (:input/value props)]
           (rf/dispatch-sync [::rf-in/reconcile rf-id ext props])))
-      (let [st (or (when-let [s (:rf/sub props)] @(rf/subscribe s))
+      (let [st (or (when sub @(rf/subscribe sub))
                    @(rf/subscribe [::rf-in/state rf-id])
                    (ti/init-state props))]
         (render-fn st (rf-handlers rf-id props)))
@@ -218,59 +217,53 @@
        [:input (make-ctrl-attrs st props handlers s-attrs nil)]))))
 
 (defn- field-header
-  [st props slots]
+  [{:input/keys [id]} {:input/keys [label required? helper]} slots]
   [:<>
-   (when-let [lbl (:input/label props)]
-     [:label (style/slot-attrs slots :label nil {:for (:input/id st)})
-      lbl
-      (when (:input/required? props)
+   (when label
+     [:label (style/slot-attrs slots :label nil {:for id})
+      label
+      (when required?
         [:span (style/slot-attrs slots :required {:aria-hidden "true"}) "*"])])
-   (when-let [help (:input/helper props)]
-     [:div (style/slot-attrs slots :helper nil
-                             {:id (ti/helper-id (:input/id st))})
-      help])])
+   (when helper
+     [:div (style/slot-attrs slots :helper nil {:id (ti/helper-id id)})
+      helper])])
 
 (defn- field-actions
-  [st props slots handlers]
+  [{:input/keys [draft password-shown?]}
+   {:input/keys [clearable? disabled? read-only?] input-type :input/type}
+   slots {:keys [on-clear on-toggle-pw]}]
   [:<>
-   (when (and (:input/clearable? props) (not (empty? (:input/draft st)))
-              (not (:input/disabled? props)) (not (:input/read-only? props)))
+   (when (and clearable? (not (empty? draft)) (not disabled?) (not read-only?))
      [:button (style/slot-attrs slots :clear-btn nil
-                                {:type "button"
-                                 :aria-label "Clear input"
-                                 :on-click (:on-clear handlers)})
+                                {:type "button" :aria-label "Clear input"
+                                 :on-click on-clear})
       "Clear"])
-   (when (= :password (:input/type props))
+   (when (= :password input-type)
      [:button (style/slot-attrs slots :toggle-btn nil
                                 {:type "button"
-                                 :aria-pressed (boolean
-                                                (:input/password-shown? st))
-                                 :aria-label (if (:input/password-shown? st)
-                                               "Hide password"
-                                               "Show password")
-                                 :on-click (:on-toggle-pw handlers)})
-      (if (:input/password-shown? st) "Hide" "Show")])])
+                                 :aria-pressed (boolean password-shown?)
+                                 :aria-label (if password-shown?
+                                               "Hide password" "Show password")
+                                 :on-click on-toggle-pw})
+      (if password-shown? "Hide" "Show")])])
 
 (defn- field-footer
-  [st props slots]
-  (let [show-err? (and (not (:input/valid? st)) (seq (:input/errors st)))
-        show-cnt? (:input/show-counter? props)
-        max-len (:input/max-length props)]
-    (when (or show-err? show-cnt?)
+  [{:input/keys [id draft valid? errors]}
+   {:input/keys [show-counter? max-length]} slots]
+  (let [show-err? (and (not valid?) (seq errors))]
+    (when (or show-err? show-counter?)
       [:div (style/slot-attrs slots :footer)
        (when show-err?
          [:div (style/slot-attrs slots :error nil
-                                 {:id (ti/error-id (:input/id st))
-                                  :role "alert"})
-          (str (:error/message (first (:input/errors st))))])
-       (when show-cnt?
+                                 {:id (ti/error-id id) :role "alert"})
+          (str (:error/message (first errors)))])
+       (when show-counter?
          [:div (style/slot-attrs slots :counter nil
-                                 {:id (ti/counter-id (:input/id st))})
-          (str (count (:input/draft st))
-               (when max-len (str "/" max-len)))])])))
+                                 {:id (ti/counter-id id)})
+          (str (count draft) (when max-length (str "/" max-length)))])])))
 
 (defn- render-field
-  [st handlers props]
+  [st handlers {:input/keys [prefix suffix] :as props}]
   (let [slots (style/resolve-slots props :text-field st)
         s-state (ti/build-slot-state st props)
         in-attrs (make-ctrl-attrs st props handlers
@@ -278,12 +271,10 @@
     [:div (style/slot-attrs slots :root s-state)
      [field-header st props slots]
      [:div (style/slot-attrs slots :control s-state)
-      (when-let [pre (:input/prefix props)]
-        [:span (style/slot-attrs slots :prefix) pre])
+      (when prefix [:span (style/slot-attrs slots :prefix) prefix])
       [:input in-attrs]
       [field-actions st props slots handlers]
-      (when-let [suf (:input/suffix props)]
-        [:span (style/slot-attrs slots :suffix) suf])]
+      (when suffix [:span (style/slot-attrs slots :suffix) suffix])]
      [field-footer st props slots]]))
 
 (defn text-field
@@ -293,9 +284,8 @@
 
 (defn textarea
   "Renders a multiline IME-safe <textarea> with auto-grow and :input/resize."
-  [props]
-  (let [ta-props (assoc props :input/type :textarea)
-        resize (:input/resize ta-props)]
+  [{:input/keys [resize rows auto-grow?] :as props}]
+  (let [ta-props (assoc props :input/type :textarea)]
     (with-input-controller
      ta-props
      (fn [st handlers]
@@ -305,8 +295,7 @@
              style-m (cond-> (or (:style ta-props) {})
                        resize (assoc :resize (name resize)))
              extra (cond-> {}
-                     (:input/rows ta-props) (assoc :rows (:input/rows ta-props))
+                     rows (assoc :rows rows)
                      (seq style-m) (assoc :style style-m)
-                     (:input/auto-grow? ta-props)
-                     (assoc :ref sync-textarea-height!))]
+                     auto-grow? (assoc :ref sync-textarea-height!))]
          [:textarea (make-ctrl-attrs st ta-props handlers s-attrs extra)])))))

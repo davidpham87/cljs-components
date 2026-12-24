@@ -263,7 +263,8 @@
 (defn theme-scheme
   "Returns :light, :dark, or :system for theme-key."
   [theme-key]
-  (or (some #(when (= (:theme/key %) theme-key) (:theme/scheme %))
+  (or (some (fn [{k :theme/key :theme/keys [scheme]}]
+              (when (= k theme-key) scheme))
             theme-catalog)
       (get-in @custom-palettes [theme-key :theme/scheme])
       :light))

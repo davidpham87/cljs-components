@@ -78,10 +78,10 @@
 
 (defn parse-raw
   "Parses raw DOM text using :input/parse, :number rules, or passthrough."
-  [raw props]
+  [raw {:input/keys [parse] input-type :input/type}]
   (cond
-    (:input/parse props) ((:input/parse props) raw)
-    (= :number (:input/type props)) (parse-number raw)
+    parse (parse raw)
+    (= :number input-type) (parse-number raw)
     :else {:ok true :value (or raw "")}))
 
 (defn- normalize-errors
@@ -95,14 +95,13 @@
     :else []))
 
 (defn- builtin-errors
-  [raw props]
-  (let [req-err (when (and (:input/required? props) (str/blank? raw))
+  [raw {:input/keys [required? max-length]}]
+  (let [req-err (when (and required? (str/blank? raw))
                   {:error/code :required
                    :error/message "This field is required."})
-        max-len (:input/max-length props)
-        len-err (when (and max-len (> (count (or raw "")) max-len))
+        len-err (when (and max-length (> (count (or raw "")) max-length))
                   {:error/code :max-length
-                   :error/message (str "Use at most " max-len
+                   :error/message (str "Use at most " max-length
                                        " characters.")})]
     (vec (remove nil? [req-err len-err]))))
 
@@ -145,36 +144,31 @@
 
 (defn described-by
   "Builds aria-describedby: helper, counter, and error ONLY while invalid."
-  [state props]
-  (let [id (:input/id state)
-        show-err? (and (not (:input/valid? state))
-                       (seq (:input/errors state)))
+  [{:input/keys [id valid? errors]} {:input/keys [helper show-counter?]}]
+  (let [show-err? (and (not valid?) (seq errors))
         ids (cond-> []
-              (not (str/blank? (:input/helper props)))
-              (conj (helper-id id))
-              (:input/show-counter? props)
-              (conj (counter-id id))
-              show-err?
-              (conj (error-id id)))]
+              (not (str/blank? helper)) (conj (helper-id id))
+              show-counter? (conj (counter-id id))
+              show-err? (conj (error-id id)))]
     (when (seq ids) (str/join " " ids))))
 
 (defn init-state
   "Constructs the initial headless state map from props."
-  [props]
-  (let [val (:input/value props)
-        init-errs (normalize-errors (:input/error props))]
-    {:input/id (or (:input/id props) "cc-input")
-     :input/draft (format-value val props)
-     :input/value val
-     :input/committed-value val
-     :input/last-external val
+  [{:input/keys [id error disabled? read-only?] init-val :input/value
+    :as props}]
+  (let [init-errs (normalize-errors error)]
+    {:input/id (or id "cc-input")
+     :input/draft (format-value init-val props)
+     :input/value init-val
+     :input/committed-value init-val
+     :input/last-external init-val
      :input/focused? false :input/composing? false
      :input/touched? (boolean (seq init-errs)) :input/dirty? false
      :input/password-shown? false :input/parse-error nil
      :input/errors init-errs :input/valid? (empty? init-errs)
      :input/debounce-pending? false
-     :input/disabled? (boolean (:input/disabled? props))
-     :input/read-only? (boolean (:input/read-only? props))}))
+     :input/disabled? (boolean disabled?)
+     :input/read-only? (boolean read-only?)}))
 
 (defn- apply-validation
   [state raw parsed props]
@@ -182,22 +176,22 @@
     (assoc state :input/errors errors :input/valid? valid?)))
 
 (defn- commit-effects
-  [state parsed props]
-  (let [commit-on (or (:input/commit-on props) #{:change})
-        ms (or (:input/debounce-ms props) 0)]
+  [state {:keys [ok value]} {:input/keys [commit-on debounce-ms]}]
+  (let [policy (or commit-on #{:change})
+        ms (or debounce-ms 0)]
     (cond
-      (and (not (:ok parsed)) (:input/debounce-pending? state))
+      (and (not ok) (:input/debounce-pending? state))
       {:state (assoc state :input/debounce-pending? false)
        :effects [[:fx/cancel-debounce]]}
-      (and (contains? commit-on :change) (:ok parsed))
+      (and (contains? policy :change) ok)
       (if (pos? ms)
         {:state (assoc state :input/debounce-pending? true)
-         :effects [[:fx/schedule-debounce ms (:value parsed)]]}
+         :effects [[:fx/schedule-debounce ms value]]}
         {:state (assoc state
-                       :input/committed-value (:value parsed)
+                       :input/committed-value value
                        :input/dirty? false
                        :input/debounce-pending? false)
-         :effects [[:fx/emit-commit (:value parsed)]]})
+         :effects [[:fx/emit-commit value]]})
       :else {:state state :effects []})))
 
 (defn- apply-external
@@ -226,19 +220,18 @@
 
 (defn on-change
   "Handles a raw text change, gating parse/validate/commit during IME."
-  [state raw props]
+  [{:input/keys [composing? committed-value] cur-val :input/value :as state}
+   raw props]
   (let [raw-str (or raw "")]
-    (if (:input/composing? state)
+    (if composing?
       {:state (assoc state :input/draft raw-str) :effects []}
-      (let [parsed (parse-raw raw-str props)
-            next-val (if (:ok parsed) (:value parsed) (:input/value state))
+      (let [{:keys [ok value error] :as parsed} (parse-raw raw-str props)
+            next-val (if ok value cur-val)
             s1 (assoc state
                       :input/draft raw-str
                       :input/value next-val
-                      :input/parse-error (when-not (:ok parsed)
-                                           (:error parsed))
-                      :input/dirty? (not= next-val
-                                          (:input/committed-value state)))
+                      :input/parse-error (when-not ok error)
+                      :input/dirty? (not= next-val committed-value))
             s2 (if (should-validate? s1 props :change)
                  (apply-validation s1 raw-str parsed props)
                  s1)]
@@ -253,17 +246,15 @@
 
 (defn on-composition-end
   "Completes IME composition and flushes change handling or pending external."
-  [state raw props]
+  [{:input/keys [pre-comp-draft pending-external? pending-external dirty?]
+    :as state} raw props]
   (let [raw-str (or raw "")
-        pre (:input/pre-comp-draft state)
-        pending? (:input/pending-external? state)
-        ext (:input/pending-external state)
         base (dissoc state :input/pending-external :input/pending-external?
                      :input/pre-comp-draft)
         s0 (assoc base :input/composing? false)]
-    (if (and pending? (not (:input/dirty? state))
-             (or (str/blank? raw-str) (= raw-str pre)))
-      {:state (apply-external s0 ext props) :effects []}
+    (if (and pending-external? (not dirty?)
+             (or (str/blank? raw-str) (= raw-str pre-comp-draft)))
+      {:state (apply-external s0 pending-external props) :effects []}
       (on-change s0 raw-str props))))
 
 (defn on-focus
@@ -279,21 +270,20 @@
 
 (defn on-blur
   "Marks touched, validates on blur policy, and flushes pending commits."
-  [state props]
-  (let [raw (:input/draft state)
-        parsed (parse-raw raw props)
+  [{:input/keys [draft] :as state} props]
+  (let [{:keys [ok value] :as parsed} (parse-raw draft props)
         s1 (assoc state :input/focused? false :input/touched? true)
         s2 (if (should-validate? s1 props :blur)
-             (apply-validation s1 raw parsed props) s1)
+             (apply-validation s1 draft parsed props) s1)
         pending? (:input/debounce-pending? s2)
-        emit? (and (:ok parsed)
+        emit? (and ok
                    (or (contains? (or (:input/commit-on props) #{:change})
                                   :blur)
                        pending?))
         cancel-fx (when pending? [[:fx/cancel-debounce]])]
     (if emit?
-      {:state (mark-committed s2 (:value parsed))
-       :effects (vec (concat cancel-fx [[:fx/emit-commit (:value parsed)]]))}
+      {:state (mark-committed s2 value)
+       :effects (vec (concat cancel-fx [[:fx/emit-commit value]]))}
       {:state (assoc s2 :input/debounce-pending? false)
        :effects (vec cancel-fx)})))
 
@@ -324,26 +314,26 @@
       (= 229 (:key-code key-evt))))
 
 (defn- enter-commit?
-  [key-evt props]
-  (let [commit-on (or (:input/commit-on props) #{:change})
-        is-enter? (= "Enter" (:key key-evt))
-        mod? (or (:ctrl? key-evt) (:meta? key-evt))
-        ta? (= :textarea (:input/type props))]
+  [{k :key :keys [ctrl? meta? shift?]}
+   {:input/keys [commit-on] input-type :input/type}]
+  (let [policy (or commit-on #{:change})
+        is-enter? (= "Enter" k)
+        mod? (or ctrl? meta?)
+        ta? (= :textarea input-type)]
     (and is-enter?
-         (or (and (contains? commit-on :mod-enter) mod?)
-             (and (contains? commit-on :enter)
-                  (not (and ta? (:shift? key-evt))))))))
+         (or (and (contains? policy :mod-enter) mod?)
+             (and (contains? policy :enter) (not (and ta? shift?)))))))
 
 (defn- handle-enter-commit
   [state props]
   (let [raw (:input/draft state)
-        parsed (parse-raw raw props)
+        {:keys [ok value] :as parsed} (parse-raw raw props)
         s1 (apply-validation (assoc state :input/touched? true)
                              raw parsed props)]
-    (if (:ok parsed)
-      {:state (mark-committed s1 (:value parsed))
+    (if ok
+      {:state (mark-committed s1 value)
        :effects [[:fx/prevent-default] [:fx/cancel-debounce]
-                 [:fx/emit-commit (:value parsed)]]}
+                 [:fx/emit-commit value]]}
       {:state s1 :effects [[:fx/prevent-default]]})))
 
 (defn on-key-down
@@ -376,26 +366,27 @@
       (name t))))
 
 (defn- optional-input-attrs
-  [props]
+  [{:input/keys [required? placeholder auto-complete max-length aria-label]
+    input-name :input/name}]
   (cond-> {}
-    (:input/required? props) (assoc :required true :aria-required "true")
-    (:input/placeholder props) (assoc :placeholder (:input/placeholder props))
-    (:input/auto-complete props)
-    (assoc :autoComplete (:input/auto-complete props))
-    (:input/name props) (assoc :name (:input/name props))
-    (:input/max-length props) (assoc :maxLength (:input/max-length props))
-    (:input/aria-label props) (assoc :aria-label (:input/aria-label props))))
+    required? (assoc :required true :aria-required "true")
+    placeholder (assoc :placeholder placeholder)
+    auto-complete (assoc :autoComplete auto-complete)
+    input-name (assoc :name input-name)
+    max-length (assoc :maxLength max-length)
+    aria-label (assoc :aria-label aria-label)))
 
 (defn build-input-attrs
   "Builds DOM/ARIA attribute map for <input> or <textarea>."
-  [state props]
-  (let [t (or (:input/type props) :text)
+  [{:input/keys [id draft valid?] :as state}
+   {:input/keys [disabled? read-only?] input-type :input/type :as props}]
+  (let [t (or input-type :text)
         desc (described-by state props)
-        base {:id (:input/id state)
-              :value (:input/draft state)
-              :aria-invalid (if (:input/valid? state) "false" "true")
-              :disabled (boolean (:input/disabled? props))
-              :readOnly (boolean (:input/read-only? props))}]
+        base {:id id
+              :value draft
+              :aria-invalid (if valid? "false" "true")
+              :disabled (boolean disabled?)
+              :readOnly (boolean read-only?)}]
     (cond-> (merge base (optional-input-attrs props))
       (not (#{:textarea :code} t)) (assoc :type (html-input-type state props))
       (= t :number) (assoc :inputMode "decimal")
@@ -403,17 +394,18 @@
 
 (defn build-slot-state
   "Builds semantic data-state attributes reflecting current input status."
-  [state props]
+  [{:input/keys [composing? valid? focused? dirty?]}
+   {:input/keys [disabled?]}]
   (let [ds (cond
-             (:input/disabled? props) "disabled"
-             (:input/composing? state) "composing"
-             (not (:input/valid? state)) "invalid"
-             (:input/focused? state) "focused"
+             disabled? "disabled"
+             composing? "composing"
+             (not valid?) "invalid"
+             focused? "focused"
              :else "idle")]
     (cond-> {:data-state ds}
-      (not (:input/valid? state)) (assoc :data-invalid "true")
-      (:input/dirty? state) (assoc :data-dirty "true")
-      (:input/composing? state) (assoc :data-composing "true"))))
+      (not valid?) (assoc :data-invalid "true")
+      dirty? (assoc :data-dirty "true")
+      composing? (assoc :data-composing "true"))))
 
 (defn valid-state?
   "Validates a state map against TextInputState."
