@@ -30,17 +30,15 @@
     :buffer/coalesced 0}))
 
 (defn- coalesce-push
-  [buf item]
-  (let [kfn (or (:buffer/key-fn buf) identity)
+  [{:buffer/keys [key-fn items max-size] :as buf} item]
+  (let [kfn (or key-fn identity)
         k (kfn item)
-        items (:buffer/items buf)
         filtered (vec (remove #(= k (kfn %)) items))
         replaced? (< (count filtered) (count items))
         nxt (conj filtered item)
-        max-sz (:buffer/max-size buf)
-        overflow? (> (count nxt) max-sz)
+        overflow? (> (count nxt) max-size)
         final-items (if overflow?
-                      (subvec nxt (- (count nxt) max-sz))
+                      (subvec nxt (- (count nxt) max-size))
                       nxt)]
     (cond-> (assoc buf :buffer/items final-items)
       replaced? (update :buffer/coalesced (fnil inc 0))

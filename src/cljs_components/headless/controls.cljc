@@ -76,8 +76,9 @@
   "Normalizes a choice option (map or scalar) into {:value :label}."
   [opt]
   (if (map? opt)
-    (let [v (if (contains? opt :value) (:value opt) (:option/value opt))
-          lbl (or (:label opt) (:option/label opt)
+    (let [{:keys [value label] opt-val :option/value opt-lbl :option/label} opt
+          v (if (contains? opt :value) value opt-val)
+          lbl (or label opt-lbl
                   (if (keyword? v) (name v) (str v)))]
       {:value v :label (str lbl)})
     {:value opt
@@ -85,12 +86,12 @@
 
 (defn init-state
   "Constructs initial controls-panel state map from props."
-  [props]
-  (let [defaults (or (:controls/defaults props) (:controls/params props) {})
-        params (or (:controls/params props) defaults)]
-    {:controls/id (or (:controls/id props) "cc-controls")
-     :controls/params params
-     :controls/defaults defaults}))
+  [{:controls/keys [id params defaults]}]
+  (let [defs (or defaults params {})
+        cur (or params defs)]
+    {:controls/id (or id "cc-controls")
+     :controls/params cur
+     :controls/defaults defs}))
 
 (defn set-param
   "Updates a single parameter value by key."

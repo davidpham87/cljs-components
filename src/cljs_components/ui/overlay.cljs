@@ -35,10 +35,9 @@
    label])
 
 (defn- toolbar-view
-  [slots state set-mode! toggle-ctrl! toggle-pause! props]
-  (let [mode (:overlay/stage-mode state)
-        paused? (:overlay/paused? state)
-        next-mode (if (= mode :fullscreen) :theater :fullscreen)
+  [slots {:overlay/keys [stage-mode paused?] :as state}
+   set-mode! toggle-ctrl! toggle-pause! props]
+  (let [next-mode (if (= stage-mode :fullscreen) :theater :fullscreen)
         lbl (or (:overlay/aria-label props) "Stage controls")]
     [:div (merge (style/slot-attrs slots :toolbar nil
                                    {:role "toolbar" :aria-label lbl})
@@ -48,18 +47,16 @@
      (toolbar-btn slots (ov/build-controls-trigger-attrs state)
                   "Controls" toggle-ctrl!)
      (toolbar-btn slots {:type "button"}
-                  (if (= mode :fullscreen) "Window Fill" "Browser FS")
+                  (if (= stage-mode :fullscreen) "Window Fill" "Browser FS")
                   #(set-mode! next-mode))
      (toolbar-btn slots {:type "button" :aria-label "Exit fullscreen"}
                   "Exit" #(set-mode! :normal))]))
 
 (defn- drawer-nav-group
-  [slots props]
+  [slots {:overlay/keys [items active-id] :keys [on-select-item]}]
   (when-let [{:keys [prev-id next-id]}
-             (ov/build-prev-next-ids (:overlay/items props)
-                                     (:overlay/active-id props))]
-    (let [on-sel (:on-select-item props)
-          go #(when on-sel (on-sel %))]
+             (ov/build-prev-next-ids items active-id)]
+    (let [go #(when on-select-item (on-select-item %))]
       [:<>
        (toolbar-btn slots {:type "button" :aria-label "Previous item"}
                     "‹" #(go prev-id))
@@ -67,13 +64,13 @@
                     "›" #(go next-id))])))
 
 (defn- nested-controls-props
-  [props]
+  [{ctrl-slots :controls/slots ctrl-mode :controls/slot-mode :as props}]
   (cond-> (select-keys props [:controls/id :controls/specs :controls/params
                               :controls/defaults :controls/reset-label
                               :controls/show-reset? :on-change-param
                               :on-reset :skin])
-    (:controls/slots props) (assoc :slots (:controls/slots props))
-    (:controls/slot-mode props) (assoc :slot-mode (:controls/slot-mode props))))
+    ctrl-slots (assoc :slots ctrl-slots)
+    ctrl-mode (assoc :slot-mode ctrl-mode)))
 
 (defn- drawer-view
   [slots state toggle-ctrl! props]
@@ -139,32 +136,31 @@
    :set-mode (atom nil) :unlisten (atom nil)})
 
 (defn- shell-sync!
-  [refs cur-st cur-set!]
-  (reset! (:mode refs) (:overlay/stage-mode cur-st))
-  (reset! (:set-mode refs) cur-set!)
-  (sync-fullscreen-and-inert!
-   @(:root refs) (:overlay/stage-mode cur-st) (:restore refs) cur-set!))
+  [{:keys [mode set-mode root restore]} {:overlay/keys [stage-mode]} cur-set!]
+  (reset! mode stage-mode)
+  (reset! set-mode cur-set!)
+  (sync-fullscreen-and-inert! @root stage-mode restore cur-set!))
 
 (defn- shell-mount!
-  [refs this]
+  [{:keys [mode set-mode unlisten] :as refs} this]
   (let [[_ cur-st cur-set!] (r/argv this)
-        cb #(when-let [f @(:set-mode refs)] (f %))]
+        cb #(when-let [f @set-mode] (f %))]
     (shell-sync! refs cur-st cur-set!)
-    (reset! (:unlisten refs) (attach-overlay-listeners! (:mode refs) cb))))
+    (reset! unlisten (attach-overlay-listeners! mode cb))))
 
 (defn- shell-render
-  [refs st s-mode! tc! tp! p kids]
+  [{:keys [root]} {:overlay/keys [stage-mode] :as st} s-mode! tc! tp! p kids]
   (let [slots (style/resolve-slots p :overlay st)
-        mode (:overlay/stage-mode st)
-        root-attrs (merge (style/slot-attrs slots :root nil
-                                            {:data-stage-mode (name mode)})
-                          {:ref #(reset! (:root refs) %)})]
+        root-attrs (merge (style/slot-attrs
+                           slots :root nil
+                           {:data-stage-mode (name stage-mode)})
+                          {:ref #(reset! root %)})]
     (into [:div root-attrs (overlay-chrome slots st s-mode! tc! tp! p)]
           kids)))
 
 (defn- make-overlay-shell
   []
-  (let [refs (init-shell-refs)]
+  (let [{:keys [unlisten restore] :as refs} (init-shell-refs)]
     (r/create-class
      {:display-name "cljs-components-overlay-shell"
       :component-did-mount #(shell-mount! refs %)
@@ -174,37 +170,39 @@
           (shell-sync! refs nxt-st nxt-set!)))
       :component-will-unmount
       (fn [_]
-        (when-let [u! @(:unlisten refs)] (u!))
-        (when-let [r! @(:restore refs)] (r!) (reset! (:restore refs) nil)))
+        (when-let [u! @unlisten] (u!))
+        (when-let [r! @restore] (r!) (reset! restore nil)))
       :reagent-render
       (fn [st s-mode! tc! tp! p kids]
         (shell-render refs st s-mode! tc! tp! p kids))})))
 
 (defn- overlay-reframe
-  [rf-id props children]
+  [rf-id {:keys [on-mode-change on-toggle-controls on-toggle-paused] :as props}
+   children]
   (r/with-let [_ (rf/dispatch-sync [::rf-ov/init rf-id props])
                shell (make-overlay-shell)]
     (let [st (or @(rf/subscribe [::rf-ov/state rf-id]) (ov/init-state props))
           set-m! #(do (rf/dispatch-sync [::rf-ov/set-stage-mode rf-id % props])
-                      (when-let [f (:on-mode-change props)] (f %)))
+                      (when on-mode-change (on-mode-change %)))
           t-c! #(do (rf/dispatch-sync [::rf-ov/toggle-controls rf-id props])
-                    (when-let [f (:on-toggle-controls props)] (f)))
+                    (when on-toggle-controls (on-toggle-controls)))
           t-p! #(do (rf/dispatch-sync [::rf-ov/toggle-paused rf-id props])
-                    (when-let [f (:on-toggle-paused props)] (f)))]
+                    (when on-toggle-paused (on-toggle-paused)))]
       [shell st set-m! t-c! t-p! props children])
     (finally (rf/dispatch [::rf-ov/dispose rf-id]))))
 
 (defn- reconcile-local-mode
-  [st props]
-  (let [ext (:overlay/stage-mode props)]
-    (if (and (contains? props :overlay/stage-mode)
-             (not= ext (:overlay/last-ext-mode st)))
-      (-> (ov/set-stage-mode st ext)
-          (assoc :overlay/last-ext-mode ext))
-      st)))
+  [{:overlay/keys [last-ext-mode] :as st}
+   {:overlay/keys [stage-mode] :as props}]
+  (if (and (contains? props :overlay/stage-mode)
+           (not= stage-mode last-ext-mode))
+    (-> (ov/set-stage-mode st stage-mode)
+        (assoc :overlay/last-ext-mode stage-mode))
+    st))
 
 (defn- overlay-local
-  [props children]
+  [{:keys [on-mode-change on-toggle-controls on-toggle-paused] :as props}
+   children]
   (r/with-let [st-atom (r/atom (assoc (ov/init-state props)
                                       :overlay/last-ext-mode
                                       (:overlay/stage-mode props)))
@@ -213,11 +211,11 @@
           upd! (fn [f & args]
                  (swap! st-atom #(apply f (reconcile-local-mode % props) args)))
           set-m! #(do (upd! ov/set-stage-mode %)
-                      (when-let [f (:on-mode-change props)] (f %)))
+                      (when on-mode-change (on-mode-change %)))
           t-c! #(do (upd! ov/toggle-controls)
-                    (when-let [f (:on-toggle-controls props)] (f)))
+                    (when on-toggle-controls (on-toggle-controls)))
           t-p! #(do (upd! ov/toggle-paused)
-                    (when-let [f (:on-toggle-paused props)] (f)))]
+                    (when on-toggle-paused (on-toggle-paused)))]
       [shell st set-m! t-c! t-p! props children])))
 
 (defn fullscreen-overlay

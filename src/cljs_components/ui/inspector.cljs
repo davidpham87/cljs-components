@@ -13,17 +13,18 @@
 (defn edn-inspector
   "Renders a bounded, syntax-highlighted EDN value inspector."
   [{:keys [skin slots slot-mode] :as props}]
-  (let [p (or props {})
-        title (or (:edn/title p) "EDN Inspector")
+  (let [{:edn/keys [title] meta-val :edn/meta :keys [aria-label] :as p}
+        (or props {})
+        heading (or title "EDN Inspector")
         formatted (format-inspector-text p)
         res-slots (style/resolve-slots p :edn-inspector {})
-        meta-txt (or (:edn/meta p) (str (count formatted) " chars"))]
+        meta-txt (or meta-val (str (count formatted) " chars"))]
     [:section (style/slot-attrs res-slots :root)
      [:div (style/slot-attrs res-slots :header)
-      [:h3 (style/slot-attrs res-slots :title) title]
+      [:h3 (style/slot-attrs res-slots :title) heading]
       [:span (style/slot-attrs res-slots :meta) meta-txt]]
      [code-view/code-pre
       {:code/format :edn :code/text formatted
-       :aria-label (or (:aria-label p) title)
+       :aria-label (or aria-label heading)
        :skin skin :slots (when (:pre slots) {:root (:pre slots)})
        :slot-mode (or slot-mode :merge)}]]))

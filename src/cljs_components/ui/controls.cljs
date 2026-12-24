@@ -8,8 +8,8 @@
             [reagent.core :as r]))
 
 (defn- helper-text
-  [spec]
-  (or (:control/helper spec) (:control/description spec)))
+  [{:control/keys [helper description]}]
+  (or helper description))
 
 (defn- helper-id
   [input-id]
@@ -84,25 +84,25 @@
      (render-helper slots input-id spec)]))
 
 (defn- render-text
-  [input-id val on-param props spec]
-  (let [{:control/keys [key label placeholder disabled?]} spec
-        in-type (or (:control/input-type spec) (:input/type spec))
-        commit-on (or (:control/commit-on spec) (:input/commit-on spec))
-        s-mode (or (:control/slot-mode spec) (:slot-mode props))]
+  [input-id val on-param {:keys [skin slot-mode]}
+   {:control/keys [key label placeholder disabled? input-type]
+    ctrl-commit :control/commit-on ctrl-slots :control/slots
+    ctrl-mode :control/slot-mode in-type :input/type
+    in-commit :input/commit-on :as spec}]
+  (let [eff-type (or input-type in-type)
+        eff-commit (or ctrl-commit in-commit)
+        eff-mode (or ctrl-mode slot-mode)]
     ^{:key input-id}
     [text-ui/text-field
-     (cond-> {:input/id input-id
-              :input/label label
-              :input/helper (helper-text spec)
-              :input/placeholder placeholder
+     (cond-> {:input/id input-id :input/label label
+              :input/helper (helper-text spec) :input/placeholder placeholder
               :input/disabled? (boolean disabled?)
               :input/value (str (or val ""))
-              :on-commit #(on-param key %)
-              :skin (:skin props)}
-       in-type (assoc :input/type in-type)
-       commit-on (assoc :input/commit-on commit-on)
-       (:control/slots spec) (assoc :slots (:control/slots spec))
-       s-mode (assoc :slot-mode s-mode))]))
+              :on-commit #(on-param key %) :skin skin}
+       eff-type (assoc :input/type eff-type)
+       eff-commit (assoc :input/commit-on eff-commit)
+       ctrl-slots (assoc :slots ctrl-slots)
+       eff-mode (assoc :slot-mode eff-mode))]))
 
 (defn- render-control
   [slots group-id params on-param props {:control/keys [key type] :as spec}]
@@ -116,14 +116,14 @@
       nil)))
 
 (defn- render-panel
-  [params on-param on-reset props]
+  [params on-param on-reset {:controls/keys [id specs reset-label] :as props}]
   (let [slots (style/resolve-slots props :controls {})
-        group-id (or (:controls/id props) "cc-controls")
-        specs (vec (or (:controls/specs props) []))
-        reset-lbl (or (:controls/reset-label props) "Reset Parameters")
+        group-id (or id "cc-controls")
+        spec-vec (vec (or specs []))
+        reset-lbl (or reset-label "Reset Parameters")
         show-reset? (and (:controls/show-reset? props true) (some? on-reset))]
     [:div (style/slot-attrs slots :root)
-     (map #(render-control slots group-id params on-param props %) specs)
+     (map #(render-control slots group-id params on-param props %) spec-vec)
      (when show-reset?
        [:button (merge (style/slot-attrs slots :reset-btn nil {:type "button"})
                        {:on-click on-reset})
@@ -138,55 +138,52 @@
         (rf/dispatch-sync [::rf-ctrl/set-param rf-id k v props])))))
 
 (defn- controls-reframe
-  [rf-id props]
+  [rf-id {:keys [on-change-param on-reset] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-ctrl/init rf-id props])]
     (let [st (or @(rf/subscribe [::rf-ctrl/state rf-id])
                  (h-ctrl/init-state props))
           on-param (fn [k v]
                      (rf/dispatch-sync [::rf-ctrl/set-param rf-id k v props])
-                     (when-let [f (:on-change-param props)] (f k v)))
-          on-reset (fn []
-                     (sync-rf-defaults! rf-id st props)
-                     (when-let [f (:on-reset props)] (f)))]
-      (render-panel (:controls/params st) on-param on-reset props))
+                     (when on-change-param (on-change-param k v)))
+          on-reset-fn (fn []
+                        (sync-rf-defaults! rf-id st props)
+                        (when on-reset (on-reset)))]
+      (render-panel (:controls/params st) on-param on-reset-fn props))
     (finally (rf/dispatch [::rf-ctrl/dispose rf-id]))))
 
 (defn- controls-local
-  [props]
+  [{:keys [on-change-param on-reset] :controls/keys [defaults] :as props}]
   (r/with-let [st-atom (r/atom (h-ctrl/init-state props))]
     (let [on-param (fn [k v]
                      (swap! st-atom h-ctrl/set-param k v)
-                     (when-let [f (:on-change-param props)] (f k v)))
-          on-reset (fn []
-                     (let [defs (or (:controls/defaults props)
-                                    (:controls/defaults @st-atom))]
-                       (swap! st-atom assoc
-                              :controls/defaults defs
-                              :controls/params defs))
-                     (when-let [f (:on-reset props)] (f)))]
-      (render-panel (:controls/params @st-atom) on-param on-reset props))))
+                     (when on-change-param (on-change-param k v)))
+          on-reset-fn (fn []
+                        (let [defs (or defaults (:controls/defaults @st-atom))]
+                          (swap! st-atom assoc
+                                 :controls/defaults defs
+                                 :controls/params defs))
+                        (when on-reset (on-reset)))]
+      (render-panel (:controls/params @st-atom) on-param on-reset-fn props))))
 
 (defn- controlled-reset-fn
-  [on-param props]
-  (let [on-r (:on-reset props)
-        defs (:controls/defaults props)]
-    (cond
-      on-r on-r
-      (seq defs) (fn []
-                   (doseq [[k v] defs]
-                     (on-param k v))))))
+  [on-param {:keys [on-reset] :controls/keys [defaults]}]
+  (cond
+    on-reset on-reset
+    (seq defaults) (fn []
+                     (doseq [[k v] defaults]
+                       (on-param k v)))))
 
 (defn controls-panel
   "Renders a data-driven controls panel (Controlled, local, or :rf/id)."
-  [props]
+  [{:rf/keys [id] :controls/keys [params] :keys [on-change-param] :as props}]
   (cond
-    (:rf/id props)
-    [controls-reframe (:rf/id props) props]
+    id
+    [controls-reframe id props]
 
     (contains? props :controls/params)
-    (let [on-p (or (:on-change-param props) (fn [_ _]))
+    (let [on-p (or on-change-param (fn [_ _]))
           on-r (controlled-reset-fn on-p props)]
-      (render-panel (:controls/params props) on-p on-r props))
+      (render-panel params on-p on-r props))
 
     :else
     [controls-local props]))

@@ -21,14 +21,14 @@
 
 (defn init-state
   "Constructs initial overlay state from props."
-  [props]
-  (let [mode (if (#{:normal :theater :fullscreen} (:overlay/stage-mode props))
-               (:overlay/stage-mode props)
+  [{:overlay/keys [id stage-mode controls-open? paused?]}]
+  (let [mode (if (#{:normal :theater :fullscreen} stage-mode)
+               stage-mode
                :normal)]
-    {:overlay/id (or (:overlay/id props) "cc-overlay")
+    {:overlay/id (or id "cc-overlay")
      :overlay/stage-mode mode
-     :overlay/controls-open? (boolean (:overlay/controls-open? props))
-     :overlay/paused? (boolean (:overlay/paused? props))}))
+     :overlay/controls-open? (boolean controls-open?)
+     :overlay/paused? (boolean paused?)}))
 
 (defn set-stage-mode
   "Transitions stage mode (:normal, :theater, or :fullscreen)."
@@ -76,11 +76,11 @@
 
 (defn build-controls-trigger-attrs
   "Builds ARIA attrs for the overlay Controls drawer toggle button."
-  [state]
-  (let [open? (boolean (:overlay/controls-open? state))]
+  [{:overlay/keys [id controls-open?]}]
+  (let [open? (boolean controls-open?)]
     {:type "button"
      :aria-expanded open?
-     :aria-controls (drawer-id (:overlay/id state))
+     :aria-controls (drawer-id id)
      :data-state (if open? "open" "closed")}))
 
 (defn build-pause-btn-attrs
