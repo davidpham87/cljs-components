@@ -114,8 +114,8 @@
 
 (defn tree-view
   "Renders an accessible hierarchical tree view."
-  [props]
-  (let [nodes (vec (or (:tree/nodes props) []))]
-    (if-let [rf-id (:rf/id props)]
-      [tree-reframe rf-id nodes props]
-      [tree-local nodes props])))
+  [{:tree/keys [nodes] rf-id :rf/id :as props}]
+  (let [nodes-vec (vec (or nodes []))]
+    (if rf-id
+      [tree-reframe rf-id nodes-vec props]
+      [tree-local nodes-vec props])))

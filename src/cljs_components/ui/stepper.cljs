@@ -100,8 +100,8 @@
 
 (defn stepper
   "Renders an accessible linear or non-linear stepper."
-  [props]
-  (let [steps (vec (or (:stepper/steps props) []))]
-    (if-let [rf-id (:rf/id props)]
-      [stepper-reframe rf-id steps props]
-      [stepper-local steps props])))
+  [{:stepper/keys [steps] rf-id :rf/id :as props}]
+  (let [steps-vec (vec (or steps []))]
+    (if rf-id
+      [stepper-reframe rf-id steps-vec props]
+      [stepper-local steps-vec props])))
