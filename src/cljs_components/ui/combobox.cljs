@@ -14,12 +14,11 @@
       (when (fn? (.-focus el)) (.focus el)))))
 
 (defn- run-local-fx!
-  [props ^js dom-evt [kind a]]
+  [{:keys [on-select rf/event]} ^js dom-evt [kind a]]
   (case kind
     :fx/prevent-default (when dom-evt (.preventDefault dom-evt))
-    :fx/emit-select (do (when-let [f (:on-select props)] (f a))
-                        (when-let [ev (:rf/event props)]
-                          (rf/dispatch (conj ev a))))
+    :fx/emit-select (do (when on-select (on-select a))
+                        (when event (rf/dispatch (conj event a))))
     :fx/focus-input (focus-by-id! a)
     nil))
 
@@ -35,10 +34,10 @@
     (rf/dispatch-sync [::rf-cb/key-down rf-id ke options props e])))
 
 (defn- rf-handlers
-  [rf-id options props]
+  [rf-id options {:keys [on-change] :as props}]
   {:on-change #(let [v (.. % -target -value)]
                  (rf/dispatch-sync [::rf-cb/change rf-id v options props])
-                 (when-let [f (:on-change props)] (f v)))
+                 (when on-change (on-change v)))
    :on-comp-start #(rf/dispatch-sync [::rf-cb/composition-start rf-id props])
    :on-comp-end #(rf/dispatch-sync
                   [::rf-cb/composition-end rf-id
@@ -51,18 +50,18 @@
    :on-select #(rf/dispatch-sync [::rf-cb/select rf-id % props])})
 
 (defn- toggle-local!
-  [st-atom options props]
+  [st-atom options {:combobox/keys [filter-fn]}]
   (swap! st-atom
-         (fn [s]
-           (if (:combobox/open? s)
+         (fn [{:combobox/keys [open?] :as s}]
+           (if open?
              (cb/close-listbox s)
-             (cb/open-listbox s options :first (:combobox/filter-fn props))))))
+             (cb/open-listbox s options :first filter-fn)))))
 
 (defn- local-change!
-  [st-atom options props ^js e]
+  [st-atom options {:keys [on-change] :as props} ^js e]
   (let [v (.. e -target -value)]
     (apply-local! st-atom props e (cb/on-input-change @st-atom v options props))
-    (when-let [f (:on-change props)] (f v))))
+    (when on-change (on-change v))))
 
 (defn- local-handlers
   [st-atom options props]
@@ -115,31 +114,34 @@
     "▾"]])
 
 (defn- render-control
-  [slots st props handlers]
+  [slots st props
+   {:keys [on-change on-comp-start on-comp-end on-focus on-blur on-key-down]
+    :as handlers}]
   (let [in-attrs (merge (style/slot-attrs slots :input nil
                                           (cb/build-input-attrs st props))
-                        {:on-change (:on-change handlers)
-                         :on-composition-start (:on-comp-start handlers)
-                         :on-composition-end (:on-comp-end handlers)
-                         :on-focus (:on-focus handlers)
-                         :on-blur (:on-blur handlers)
-                         :on-key-down (:on-key-down handlers)})]
+                        {:on-change on-change
+                         :on-composition-start on-comp-start
+                         :on-composition-end on-comp-end
+                         :on-focus on-focus
+                         :on-blur on-blur
+                         :on-key-down on-key-down})]
     [:div (style/slot-attrs slots :control)
      [:input in-attrs]
      (control-buttons slots st props handlers)]))
 
 (defn- render-listbox
-  [slots st props filt on-select]
+  [slots st {:combobox/keys [empty-text] :as props} filt on-select]
   [:ul (style/slot-attrs slots :listbox nil
                          (cb/build-listbox-attrs st props))
    (if (seq filt)
      (map #(render-option slots st % on-select) filt)
      [:li (style/slot-attrs slots :empty nil {:role "presentation"})
-      (or (:combobox/empty-text props) "No matching options")])])
+      (or empty-text "No matching options")])])
 
 (defn- render-combobox
   [{:input/keys [id draft valid? errors] :combobox/keys [open?] :as st}
-   options {:combobox/keys [filter-fn label] :as props} handlers]
+   options {:combobox/keys [filter-fn label] :as props}
+   {:keys [on-select] :as handlers}]
   (let [slots (style/resolve-slots props :combobox st)
         norm (cb/normalize-options id options)
         filt (cb/filter-options norm draft filter-fn)
@@ -150,37 +152,37 @@
                                  {:id (cb/label-id id) :for id})
         label])
      (render-control slots st props handlers)
-     (render-listbox slots st props filt (:on-select handlers))
+     (render-listbox slots st props filt on-select)
      (when (and (not valid?) (seq errors))
        [:div (style/slot-attrs slots :error nil
                                {:id (cb/error-id id) :role "alert"})
         (str (:error/message (first errors)))])]))
 
 (defn- combobox-reframe
-  [rf-id options props]
+  [rf-id options {:combobox/keys [value] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-cb/init rf-id props])]
     (when (contains? props :combobox/value)
       (rf/dispatch-sync
-       [::rf-cb/reconcile rf-id (:combobox/value props) options props]))
+       [::rf-cb/reconcile rf-id value options props]))
     (let [st (or @(rf/subscribe [::rf-cb/state rf-id])
                  (cb/init-state props))]
       (render-combobox st options props (rf-handlers rf-id options props)))
     (finally (rf/dispatch [::rf-cb/dispose rf-id]))))
 
 (defn- combobox-local
-  [options props]
+  [options {:combobox/keys [value] :as props}]
   (r/with-let [st-atom (r/atom (cb/init-state props))]
     (when (contains? props :combobox/value)
       (let [cur @st-atom
-            nxt (cb/reconcile-external cur (:combobox/value props) options)]
+            nxt (cb/reconcile-external cur value options)]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
     (render-combobox @st-atom options props
                      (local-handlers st-atom options props))))
 
 (defn combobox
   "Renders an IME-safe combobox in Controlled or Re-frame mode."
-  [props]
-  (let [options (vec (or (:combobox/options props) []))]
-    (if-let [rf-id (:rf/id props)]
-      [combobox-reframe rf-id options props]
-      [combobox-local options props])))
+  [{:combobox/keys [options] rf-id :rf/id :as props}]
+  (let [opts-vec (vec (or options []))]
+    (if rf-id
+      [combobox-reframe rf-id opts-vec props]
+      [combobox-local opts-vec props])))
