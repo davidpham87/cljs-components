@@ -9,8 +9,8 @@
             [reagent.core :as r]))
 
 (defn- isolate-attrs
-  [props]
-  (when (:overlay/isolate-events? props)
+  [{:overlay/keys [isolate-events?]}]
+  (when isolate-events?
     {:on-pointer-down #(.stopPropagation %)
      :on-wheel #(.stopPropagation %)}))
 
@@ -36,9 +36,9 @@
 
 (defn- toolbar-view
   [slots {:overlay/keys [stage-mode paused?] :as state}
-   set-mode! toggle-ctrl! toggle-pause! props]
+   set-mode! toggle-ctrl! toggle-pause! {:overlay/keys [aria-label]}]
   (let [next-mode (if (= stage-mode :fullscreen) :theater :fullscreen)
-        lbl (or (:overlay/aria-label props) "Stage controls")]
+        lbl (or aria-label "Stage controls")]
     [:div (merge (style/slot-attrs slots :toolbar nil
                                    {:role "toolbar" :aria-label lbl})
                  (isolate-attrs props))
@@ -73,20 +73,21 @@
     ctrl-mode (assoc :slot-mode ctrl-mode)))
 
 (defn- drawer-view
-  [slots state toggle-ctrl! props]
+  [slots {:overlay/keys [id] :as state} toggle-ctrl!
+   {:overlay/keys [title] :controls/keys [specs] :as props}]
   [:aside (merge (style/slot-attrs slots :drawer nil
-                                   {:id (ov/drawer-id (:overlay/id state))
+                                   {:id (ov/drawer-id id)
                                     :role "region"
                                     :aria-label "Overlay controls"})
                  (isolate-attrs props))
    [:div (style/slot-attrs slots :drawer-header)
     [:strong (style/slot-attrs slots :title)
-     (or (:overlay/title props) "Parameters")]
+     (or title "Parameters")]
     [:div (style/slot-attrs slots :nav-group)
      (drawer-nav-group slots props)
      (toolbar-btn slots {:type "button" :aria-label "Hide controls"}
                   "×" toggle-ctrl!)]]
-   (when (seq (:controls/specs props))
+   (when (seq specs)
      [ctrl-ui/controls-panel (nested-controls-props props)])])
 
 (defn- sync-fullscreen-and-inert!
@@ -122,12 +123,13 @@
         (.removeEventListener js/window "keydown" on-key)))))
 
 (defn- overlay-chrome
-  [slots state set-mode! t-ctrl! t-pause! props]
-  (if (= :normal (:overlay/stage-mode state))
+  [slots {:overlay/keys [stage-mode controls-open?] :as state}
+   set-mode! t-ctrl! t-pause! props]
+  (if (= :normal stage-mode)
     (mini-actions slots set-mode! props)
     [:<>
      (toolbar-view slots state set-mode! t-ctrl! t-pause! props)
-     (when (:overlay/controls-open? state)
+     (when controls-open?
        (drawer-view slots state t-ctrl! props))]))
 
 (defn- init-shell-refs
@@ -201,11 +203,11 @@
     st))
 
 (defn- overlay-local
-  [{:keys [on-mode-change on-toggle-controls on-toggle-paused] :as props}
+  [{:keys [on-mode-change on-toggle-controls on-toggle-paused]
+    :overlay/keys [stage-mode] :as props}
    children]
   (r/with-let [st-atom (r/atom (assoc (ov/init-state props)
-                                      :overlay/last-ext-mode
-                                      (:overlay/stage-mode props)))
+                                      :overlay/last-ext-mode stage-mode))
                shell (make-overlay-shell)]
     (let [st (reconcile-local-mode @st-atom props)
           upd! (fn [f & args]
@@ -221,7 +223,7 @@
 (defn fullscreen-overlay
   "Renders normal expand actions or floating toolbar/controls drawer.
    Accepts optional stage body children after props."
-  [props & children]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props} & children]
+  (if rf-id
     [overlay-reframe rf-id props children]
     [overlay-local props children]))

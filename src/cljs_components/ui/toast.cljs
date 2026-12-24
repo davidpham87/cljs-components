@@ -29,16 +29,16 @@
    (when description [:div (style/slot-attrs slots :description) description])])
 
 (defn- set-flag!
-  [flags-atom flag value tid props]
+  [flags-atom flag value tid {:keys [on-pause on-resume]}]
   (let [prev @flags-atom
         was-paused? (or (:hovered? prev) (:focused? prev))
         nxt (swap! flags-atom assoc flag value)
         now-paused? (or (:hovered? nxt) (:focused? nxt))]
     (cond
       (and now-paused? (not was-paused?))
-      (when-let [f (:on-pause props)] (f tid))
+      (when on-pause (on-pause tid))
       (and (not now-paused?) was-paused?)
-      (when-let [f (:on-resume props)] (f tid)))))
+      (when on-resume (on-resume tid)))))
 
 (defn- handle-toast-blur!
   [flags-atom tid props ^js e]
@@ -49,51 +49,50 @@
       (set-flag! flags-atom :focused? false tid props))))
 
 (defn- handle-toast-key!
-  [tid props ^js e]
+  [tid {:keys [on-dismiss] :as props} ^js e]
   (let [ke {:key (.-key e)
             :ctrl? (boolean (.-ctrlKey e))
             :meta? (boolean (.-metaKey e))
             :alt? (boolean (.-altKey e))
             :shift? (boolean (.-shiftKey e))}
-        res (toast/on-item-key-down tid ke)]
-    (when (:prevent-default? res) (.preventDefault e))
-    (when (and (:dismiss? res) (fn? (:on-dismiss props)))
-      ((:on-dismiss props) tid))))
+        {:keys [prevent-default? dismiss?]} (toast/on-item-key-down tid ke)]
+    (when prevent-default? (.preventDefault e))
+    (when (and dismiss? on-dismiss)
+      (on-dismiss tid))))
 
 (defn toast-item
   "Renders a single accessible toast notification with optional undo action."
-  [props item]
+  [{:keys [on-action on-dismiss] :as props}
+   {:toast/keys [id] item-action :toast/on-action :as item}]
   (r/with-let [flags (atom {:hovered? false :focused? false})]
     (let [slots (style/resolve-slots props :toast-item item)
-          tid (:toast/id item)
-          on-action (or (:toast/on-action item) (:on-action props))
+          action-fn (or item-action on-action)
           attrs (merge (style/slot-attrs slots :root nil
                                          (toast/build-item-attrs item))
                        {:tab-index -1
                         :on-mouse-enter #(set-flag! flags :hovered? true
-                                                    tid props)
+                                                    id props)
                         :on-mouse-leave #(set-flag! flags :hovered? false
-                                                    tid props)
-                        :on-focus #(set-flag! flags :focused? true tid props)
-                        :on-blur #(handle-toast-blur! flags tid props %)
-                        :on-key-down #(handle-toast-key! tid props %)})]
+                                                    id props)
+                        :on-focus #(set-flag! flags :focused? true id props)
+                        :on-blur #(handle-toast-blur! flags id props %)
+                        :on-key-down #(handle-toast-key! id props %)})]
       [:div attrs
        (item-content slots item)
-       (item-actions slots item on-action (:on-dismiss props))])))
+       (item-actions slots item action-fn on-dismiss)])))
 
 (defn- render-viewport
-  [st props handlers]
+  [{:toast/keys [items] :as st} {:toast/keys [item-slots item-slot-mode] :as props}
+   handlers]
   (let [slots (style/resolve-slots props :toast-viewport st)
         item-props (cond-> (merge (select-keys props [:skin :on-action])
                                   handlers)
-                     (:toast/item-slots props)
-                     (assoc :slots (:toast/item-slots props))
-                     (:toast/item-slot-mode props)
-                     (assoc :slot-mode (:toast/item-slot-mode props)))]
+                     item-slots (assoc :slots item-slots)
+                     item-slot-mode (assoc :slot-mode item-slot-mode))]
     [:div (style/slot-attrs slots :root nil
                             (toast/build-viewport-attrs st props))
-     (for [item (:toast/items st)]
-       ^{:key (str (:toast/id item))}
+     (for [{:toast/keys [id] :as item} items]
+       ^{:key (str id)}
        [toast-item item-props item])]))
 
 (defn- viewport-reframe
@@ -109,11 +108,11 @@
 
 (defn toast-viewport
   "Renders a bounded FIFO toast viewport in Controlled or Re-frame mode."
-  [props]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :keys [on-dismiss on-pause on-resume] :as props}]
+  (if rf-id
     [viewport-reframe rf-id props]
     (let [st (toast/init-state props)
-          handlers {:on-dismiss (:on-dismiss props)
-                    :on-pause (:on-pause props)
-                    :on-resume (:on-resume props)}]
+          handlers {:on-dismiss on-dismiss
+                    :on-pause on-pause
+                    :on-resume on-resume}]
       (render-viewport st props handlers))))
