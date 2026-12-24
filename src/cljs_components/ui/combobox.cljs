@@ -154,9 +154,11 @@
      (render-control slots st props handlers)
      (render-listbox slots st props filt on-select)
      (when (and (not valid?) (seq errors))
-       [:div (style/slot-attrs slots :error nil
-                               {:id (cb/error-id id) :role "alert"})
-        (str (:error/message (first errors)))])]))
+       (let [{:error/keys [message]} (first errors)]
+         [:div (style/slot-attrs slots :error nil
+                                 {:id (cb/error-id id) :role "alert"})
+          (str message)]))]))
+
 
 (defn- combobox-reframe
   [rf-id options {:combobox/keys [value] :as props}]

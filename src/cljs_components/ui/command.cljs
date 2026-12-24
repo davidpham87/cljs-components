@@ -145,8 +145,8 @@
                     (when prevent-default? (.preventDefault e))
                     (reset! st-atom state)
                     (when (and item on-select)
-                      (on-select (:item/id item) item))))})
-
+                      (let [{:item/keys [id]} item]
+                        (on-select id item))))})
 (defn- command-reframe
   [rf-id items {:command/keys [open?] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-cmd/init rf-id props])]

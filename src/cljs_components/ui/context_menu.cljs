@@ -152,7 +152,9 @@
       (reset! st-atom state)
       (when (and (= :select action) item)
         (notify-select props item))
-      (when focus-id (focus-item! (:menu/id @st-atom) focus-id))
+      (when focus-id
+        (let [{:menu/keys [id]} @st-atom]
+          (focus-item! id focus-id)))
       (when restore-focus? (focus-target! target-ref)))))
 
 (defn- local-context-open!
@@ -171,7 +173,10 @@
     (when prevent-default?
       (.preventDefault e)
       (reset! st-atom state)
-      (js/setTimeout #(focus-item! (:menu/id @st-atom) focus-id) 0))))
+      (js/setTimeout
+       #(let [{:menu/keys [id]} @st-atom]
+          (focus-item! id focus-id))
+       0))))
 
 (defn- local-handlers
   [st-atom items props]

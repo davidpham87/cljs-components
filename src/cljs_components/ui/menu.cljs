@@ -168,7 +168,8 @@
       (when prevent-default? (.preventDefault e))
       (reset! st-atom state)
       (when focus-id
-        (schedule-focus! t-atom (:menu/id @st-atom) focus-id)))))
+        (let [{:menu/keys [id]} @st-atom]
+          (schedule-focus! t-atom id focus-id)))))
 
 (defn- local-menu-key!
   [st-atom items props ^js e trigger-ref]
@@ -179,7 +180,9 @@
       (reset! st-atom state)
       (when (and (= :select action) item)
         (notify-select props item))
-      (when focus-id (focus-item! (:menu/id @st-atom) focus-id))
+      (when focus-id
+        (let [{:menu/keys [id]} @st-atom]
+          (focus-item! id focus-id)))
       (when restore-focus? (focus-trigger! trigger-ref)))))
 
 (defn- local-handlers
