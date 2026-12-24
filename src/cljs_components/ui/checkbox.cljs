@@ -21,9 +21,10 @@
      [:div (style/slot-attrs slots :helper nil
                              {:id (cb/helper-id id)}) helper])
    (when err-first
-     [:div (style/slot-attrs slots :error nil
-                             {:id (cb/error-id id) :role "alert"})
-      (str (:error/message err-first))])])
+     (let [{:error/keys [message]} err-first]
+       [:div (style/slot-attrs slots :error nil
+                               {:id (cb/error-id id) :role "alert"})
+        (str message)]))])
 
 (defn- checkbox-input-attrs
   [slots {:checkbox/keys [indeterminate?] :as st} s-attr on-chg input-ref props]
@@ -84,15 +85,16 @@
                input-ref (atom nil)]
     (sync-local-checkbox! st-atom props)
     (let [on-chg (fn [_]
-                   (let [nxt (swap! st-atom cb/toggle (boolean disabled?))]
+                   (let [{:checkbox/keys [checked?] :as nxt}
+                         (swap! st-atom cb/toggle (boolean disabled?))]
                      (when on-change
-                       (on-change (:checkbox/checked? nxt)))))]
+                       (on-change checked?))))]
       (render-checkbox-body @st-atom on-chg input-ref props))))
 
 (defn checkbox
   "Renders a tri-state checkbox (Controlled or Re-frame via :rf/id)."
-  [props]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props}]
+  (if rf-id
     [checkbox-reframe rf-id props]
     [checkbox-local props]))
 
@@ -119,9 +121,10 @@
      [:div (style/slot-attrs slots :helper nil
                              {:id (cb/helper-id id)}) helper])
    (when err-first
-     [:div (style/slot-attrs slots :error nil
-                             {:id (cb/error-id id) :role "alert"})
-      (str (:error/message err-first))])])
+     (let [{:error/keys [message]} err-first]
+       [:div (style/slot-attrs slots :error nil
+                               {:id (cb/error-id id) :role "alert"})
+        (str message)]))])
 
 (defn- render-group-body
   [{:checkbox-group/keys [id errors valid?] :as st} on-toggle
@@ -163,14 +166,15 @@
             nxt (cb/reconcile-group-error cur error)]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
     (let [on-tog (fn [v]
-                   (let [nxt (swap! st-atom cb/toggle-group-value v)]
+                   (let [{:checkbox-group/keys [values] :as nxt}
+                         (swap! st-atom cb/toggle-group-value v)]
                      (when on-change
-                       (on-change (:checkbox-group/values nxt)))))]
+                       (on-change values))))]
       (render-group-body @st-atom on-tog props))))
 
 (defn checkbox-group
   "Renders an accessible fieldset checkbox group (Controlled or Re-frame)."
-  [props]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props}]
+  (if rf-id
     [checkbox-group-reframe rf-id props]
     [checkbox-group-local props]))

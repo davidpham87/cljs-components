@@ -116,12 +116,14 @@
       nil)))
 
 (defn- render-panel
-  [params on-param on-reset {:controls/keys [id specs reset-label] :as props}]
+  [params on-param on-reset
+   {:controls/keys [id specs reset-label show-reset?] :as props}]
   (let [slots (style/resolve-slots props :controls {})
         group-id (or id "cc-controls")
         spec-vec (vec (or specs []))
         reset-lbl (or reset-label "Reset Parameters")
-        show-reset? (and (:controls/show-reset? props true) (some? on-reset))]
+        show-reset? (and (if (nil? show-reset?) true show-reset?)
+                         (some? on-reset))]
     [:div (style/slot-attrs slots :root)
      (map #(render-control slots group-id params on-param props %) spec-vec)
      (when show-reset?
@@ -130,25 +132,26 @@
         reset-lbl])]))
 
 (defn- sync-rf-defaults!
-  [rf-id st props]
+  [rf-id {:controls/keys [defaults] :as st}
+   {prop-defaults :controls/defaults :as props}]
   (rf/dispatch-sync [::rf-ctrl/reset rf-id props])
-  (let [fresh (:controls/defaults props)]
-    (when (and fresh (not= fresh (:controls/defaults st)))
-      (doseq [[k v] fresh]
-        (rf/dispatch-sync [::rf-ctrl/set-param rf-id k v props])))))
+  (when (and prop-defaults (not= prop-defaults defaults))
+    (doseq [[k v] prop-defaults]
+      (rf/dispatch-sync [::rf-ctrl/set-param rf-id k v props]))))
 
 (defn- controls-reframe
   [rf-id {:keys [on-change-param on-reset] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-ctrl/init rf-id props])]
-    (let [st (or @(rf/subscribe [::rf-ctrl/state rf-id])
-                 (h-ctrl/init-state props))
+    (let [{:controls/keys [params] :as st}
+          (or @(rf/subscribe [::rf-ctrl/state rf-id])
+              (h-ctrl/init-state props))
           on-param (fn [k v]
                      (rf/dispatch-sync [::rf-ctrl/set-param rf-id k v props])
                      (when on-change-param (on-change-param k v)))
           on-reset-fn (fn []
                         (sync-rf-defaults! rf-id st props)
                         (when on-reset (on-reset)))]
-      (render-panel (:controls/params st) on-param on-reset-fn props))
+      (render-panel params on-param on-reset-fn props))
     (finally (rf/dispatch [::rf-ctrl/dispose rf-id]))))
 
 (defn- controls-local
@@ -158,12 +161,14 @@
                      (swap! st-atom h-ctrl/set-param k v)
                      (when on-change-param (on-change-param k v)))
           on-reset-fn (fn []
-                        (let [defs (or defaults (:controls/defaults @st-atom))]
+                        (let [{state-defaults :controls/defaults} @st-atom
+                              defs (or defaults state-defaults)]
                           (swap! st-atom assoc
                                  :controls/defaults defs
                                  :controls/params defs))
                         (when on-reset (on-reset)))]
-      (render-panel (:controls/params @st-atom) on-param on-reset-fn props))))
+      (let [{:controls/keys [params]} @st-atom]
+        (render-panel params on-param on-reset-fn props)))))
 
 (defn- controlled-reset-fn
   [on-param {:keys [on-reset] :controls/keys [defaults]}]
@@ -175,10 +180,10 @@
 
 (defn controls-panel
   "Renders a data-driven controls panel (Controlled, local, or :rf/id)."
-  [{:rf/keys [id] :controls/keys [params] :keys [on-change-param] :as props}]
+  [{rf-id :rf/id :controls/keys [params] :keys [on-change-param] :as props}]
   (cond
-    id
-    [controls-reframe id props]
+    rf-id
+    [controls-reframe rf-id props]
 
     (contains? props :controls/params)
     (let [on-p (or on-change-param (fn [_ _]))
