@@ -32,10 +32,9 @@
   (if (contains? valid-tones tone) tone :info))
 
 (defn- normalize-duration
-  [toast-spec default-ms]
+  [{:toast/keys [duration-ms] :as toast-spec} default-ms]
   (if (contains? toast-spec :toast/duration-ms)
-    (let [d (:toast/duration-ms toast-spec)]
-      (when (and (number? d) (pos? d)) (long d)))
+    (when (and (number? duration-ms) (pos? duration-ms)) (long duration-ms))
     (when (pos? default-ms) (long default-ms))))
 
 (defn normalize-toast
@@ -71,14 +70,16 @@
   "Appends toast to FIFO queue, evicting oldest beyond :toast/max-toasts."
   [{:toast/keys [default-duration-ms items max-toasts] :as state} toast-spec]
   (let [item (normalize-toast toast-spec default-duration-ms)
-        tid (:toast/id item)
-        existed? (some #(= tid (:toast/id %)) items)
-        base (vec (remove #(= tid (:toast/id %)) items))
+        {:toast/keys [id]} item
+        tid id
+        existed? (some (fn [{:toast/keys [id]}] (= tid id)) items)
+        base (vec (remove (fn [{:toast/keys [id]}] (= tid id)) items))
         appended (conj base item)
         overflow (max 0 (- (count appended) max-toasts))
         dropped (subvec appended 0 overflow)
         kept (subvec appended overflow)
-        cancel-fx (cond-> (mapv #(vector :fx/cancel-timer (:toast/id %))
+        cancel-fx (cond-> (mapv (fn [{:toast/keys [id]}]
+                                  [:fx/cancel-timer id])
                                 dropped)
                     existed? (conj [:fx/cancel-timer tid]))]
     {:state (assoc state :toast/items kept)
@@ -87,28 +88,32 @@
 (defn dismiss
   "Removes toast-id from queue and cancels its auto-dismiss timer."
   [{:toast/keys [items] :as state} toast-id]
-  (let [kept (vec (remove #(= toast-id (:toast/id %)) items))
+  (let [kept (vec (remove (fn [{:toast/keys [id]}] (= toast-id id)) items))
         removed? (< (count kept) (count items))]
     {:state (assoc state :toast/items kept)
      :effects (if removed? [[:fx/cancel-timer toast-id]] [])}))
 
 (defn clear
   "Clears all queued toasts and cancels all pending timers."
-  [state]
-  (let [fx (mapv #(vector :fx/cancel-timer (:toast/id %))
-                 (:toast/items state))]
+  [{:toast/keys [items] :as state}]
+  (let [fx (mapv (fn [{:toast/keys [id]}] [:fx/cancel-timer id]) items)]
     {:state (assoc state :toast/items [])
      :effects fx}))
 
 (defn- update-toast
-  [state toast-id f]
-  (mapv #(if (= toast-id (:toast/id %)) (f %) %) (:toast/items state)))
+  [{:toast/keys [items]} toast-id f]
+  (mapv (fn [{:toast/keys [id] :as item}]
+          (if (= toast-id id) (f item) item))
+        items))
 
 (defn pause
   "Pauses auto-dismiss for toast-id and cancels its timer."
-  [state toast-id]
-  (let [hit (some #(when (= toast-id (:toast/id %)) %) (:toast/items state))]
-    (if (and hit (not (:toast/paused? hit)))
+  [{:toast/keys [items] :as state} toast-id]
+  (let [{:toast/keys [paused?] :as hit}
+        (some (fn [{:toast/keys [id] :as item}]
+                (when (= toast-id id) item))
+              items)]
+    (if (and hit (not paused?))
       {:state (assoc state :toast/items
                      (update-toast state toast-id
                                    #(assoc % :toast/paused? true)))
@@ -117,9 +122,12 @@
 
 (defn resume
   "Resumes auto-dismiss for toast-id and reschedules its timer."
-  [state toast-id]
-  (let [hit (some #(when (= toast-id (:toast/id %)) %) (:toast/items state))]
-    (if (and hit (:toast/paused? hit))
+  [{:toast/keys [items] :as state} toast-id]
+  (let [{:toast/keys [paused?] :as hit}
+        (some (fn [{:toast/keys [id] :as item}]
+                (when (= toast-id id) item))
+              items)]
+    (if (and hit paused?)
       (let [resumed (assoc hit :toast/paused? false)]
         {:state (assoc state :toast/items
                        (update-toast state toast-id (constantly resumed)))
@@ -149,8 +157,8 @@
 
 (defn build-viewport-attrs
   "Builds container attributes for the toast viewport."
-  [state {:toast/keys [aria-label viewport-id]}]
-  (let [cnt (count (:toast/items state))]
+  [{:toast/keys [items]} {:toast/keys [aria-label viewport-id]}]
+  (let [cnt (count items)]
     (cond-> {:aria-label (or aria-label "Notifications")
              :data-count (str cnt)
              :data-state (if (pos? cnt) "active" "empty")}

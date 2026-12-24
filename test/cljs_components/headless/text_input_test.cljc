@@ -146,3 +146,43 @@
       (is (true? (get-in r1 [:state :input/debounce-pending?])))
       (is (false? (get-in r2 [:state :input/debounce-pending?])))
       (is (= [[:fx/cancel-debounce]] (:effects r2))))))
+
+(defspec ime-composition-round-trip-preserves-draft 50
+  (prop/for-all [initial gen/string-ascii
+                 during gen/string-ascii]
+    (let [props {:input/id "ime" :input/value initial}
+          s0 (ti/init-state props)
+          s1 (ti/on-composition-start s0)
+          s2 (:state (ti/on-change s1 during props))
+          s3 (:state (ti/on-composition-end s2 during props))]
+      (and (ti/valid-state? s3)
+           (false? (:input/composing? s3))
+           (nil? (:input/pending-external? s3))))))
+
+(defspec clear-resets-to-empty 50
+  (prop/for-all [initial gen/string-ascii]
+    (let [props {:input/id "c" :input/value initial}
+          s0 (ti/init-state props)
+          {:keys [state effects]} (ti/clear s0 props)]
+      (and (ti/valid-state? state)
+           (= "" (:input/draft state))
+           (false? (:input/dirty? state))
+           (some #(= :fx/emit-commit (first %)) effects)
+           (some #(= :fx/focus-input (first %)) effects)))))
+
+(defspec toggle-password-involution 50
+  (prop/for-all [_ gen/boolean]
+    (let [s0 (ti/init-state {:input/id "pw" :input/type :password})
+          s2 (-> s0 ti/toggle-password ti/toggle-password)]
+      (= (:input/password-shown? s0) (:input/password-shown? s2)))))
+
+(defspec reset-restores-value 50
+  (prop/for-all [v1 gen/string-ascii
+                 v2 gen/string-ascii]
+    (let [props {:input/id "r" :input/value v1}
+          s0 (ti/init-state props)
+          s1 (ti/reset s0 v2 props)]
+      (and (ti/valid-state? s1)
+           (= v2 (:input/value s1))
+           (= v2 (:input/committed-value s1))
+           (false? (:input/dirty? s1))))))

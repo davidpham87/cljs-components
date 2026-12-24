@@ -58,9 +58,9 @@
 
 (defn format-value
   "Formats a domain value into a DOM draft string."
-  [value props]
-  (if-let [fmt-fn (:input/format props)]
-    (str (or (fmt-fn value) ""))
+  [value {:input/keys [format]}]
+  (if format
+    (str (or (format value) ""))
     (if (nil? value) "" (str value))))
 
 (defn parse-number
@@ -107,24 +107,23 @@
 
 (defn run-validation
   "Runs parse, required, max-length, and custom :input/validate checks."
-  [raw parsed props]
-  (let [parse-err (when-not (:ok parsed) [(:error parsed)])
+  [raw {:keys [ok value error] :as parsed} {:input/keys [validate] :as props}]
+  (let [parse-err (when-not ok [error])
         base-errs (concat (or parse-err []) (builtin-errors raw props))
-        custom-fn (:input/validate props)
-        custom-errs (when (and custom-fn (:ok parsed))
-                      (normalize-errors (custom-fn (:value parsed) raw)))
+        custom-errs (when (and validate ok)
+                      (normalize-errors (validate value raw)))
         errs (vec (concat base-errs (or custom-errs [])))]
     {:errors errs :valid? (empty? errs)}))
 
 (defn should-validate?
   "True when validation should execute for the given trigger event."
-  [state props trigger]
-  (let [policy (or (:input/validate-on props) :blur)]
+  [{:input/keys [touched?]} {:input/keys [validate-on]} trigger]
+  (let [policy (or validate-on :blur)]
     (case trigger
       :submit true
       :blur (boolean (#{:blur :touched :change} policy))
       :change (or (= policy :change)
-                  (and (= policy :touched) (:input/touched? state)))
+                  (and (= policy :touched) touched?))
       false)))
 
 (defn helper-id
@@ -176,11 +175,12 @@
     (assoc state :input/errors errors :input/valid? valid?)))
 
 (defn- commit-effects
-  [state {:keys [ok value]} {:input/keys [commit-on debounce-ms]}]
+  [{:input/keys [debounce-pending?] :as state}
+   {:keys [ok value]} {:input/keys [commit-on debounce-ms]}]
   (let [policy (or commit-on #{:change})
         ms (or debounce-ms 0)]
     (cond
-      (and (not ok) (:input/debounce-pending? state))
+      (and (not ok) debounce-pending?)
       {:state (assoc state :input/debounce-pending? false)
        :effects [[:fx/cancel-debounce]]}
       (and (contains? policy :change) ok)
@@ -208,10 +208,10 @@
 
 (defn reconcile-external
   "Cursor-safe sync when an external :input/value prop changes."
-  [state ext-val props]
+  [{:input/keys [last-external composing?] :as state} ext-val props]
   (cond
-    (= ext-val (:input/last-external state)) state
-    (:input/composing? state)
+    (= ext-val last-external) state
+    composing?
     (assoc state
            :input/last-external ext-val
            :input/pending-external ext-val
@@ -239,10 +239,10 @@
 
 (defn on-composition-start
   "Marks the input as actively composing via an IME."
-  [state]
+  [{:input/keys [draft] :as state}]
   (assoc state
          :input/composing? true
-         :input/pre-comp-draft (:input/draft state)))
+         :input/pre-comp-draft draft))
 
 (defn on-composition-end
   "Completes IME composition and flushes change handling or pending external."
@@ -270,17 +270,16 @@
 
 (defn on-blur
   "Marks touched, validates on blur policy, and flushes pending commits."
-  [{:input/keys [draft] :as state} props]
+  [{:input/keys [draft] :as state} {:input/keys [commit-on] :as props}]
   (let [{:keys [ok value] :as parsed} (parse-raw draft props)
         s1 (assoc state :input/focused? false :input/touched? true)
         s2 (if (should-validate? s1 props :blur)
              (apply-validation s1 draft parsed props) s1)
-        pending? (:input/debounce-pending? s2)
+        {:input/keys [debounce-pending?]} s2
         emit? (and ok
-                   (or (contains? (or (:input/commit-on props) #{:change})
-                                  :blur)
-                       pending?))
-        cancel-fx (when pending? [[:fx/cancel-debounce]])]
+                   (or (contains? (or commit-on #{:change}) :blur)
+                       debounce-pending?))
+        cancel-fx (when debounce-pending? [[:fx/cancel-debounce]])]
     (if emit?
       {:state (mark-committed s2 value)
        :effects (vec (concat cancel-fx [[:fx/emit-commit value]]))}
@@ -289,8 +288,8 @@
 
 (defn clear
   "Clears draft/value, emits commit, and requests focus back to input."
-  [state props]
-  (let [cleared-val (if (= :number (:input/type props)) nil "")
+  [state {:input/keys [type] :as props}]
+  (let [cleared-val (if (= :number type) nil "")
         parsed {:ok true :value cleared-val}
         s1 (assoc state
                   :input/draft ""
@@ -299,19 +298,18 @@
                   :input/parse-error nil
                   :input/dirty? false
                   :input/debounce-pending? false)
-        s2 (if (:input/touched? s1)
+        {:input/keys [touched? id]} s1
+        s2 (if touched?
              (apply-validation s1 "" parsed props)
              s1)]
     {:state s2
      :effects [[:fx/cancel-debounce]
                [:fx/emit-commit cleared-val]
-               [:fx/focus-input (:input/id s2)]]}))
+               [:fx/focus-input id]]}))
 
 (defn- ime-key-event?
-  [state key-evt]
-  (or (:input/composing? state)
-      (:is-composing? key-evt)
-      (= 229 (:key-code key-evt))))
+  [{:input/keys [composing?]} {:keys [is-composing? key-code]}]
+  (or composing? is-composing? (= 229 key-code)))
 
 (defn- enter-commit?
   [{k :key :keys [ctrl? meta? shift?]}
@@ -325,11 +323,10 @@
              (and (contains? policy :enter) (not (and ta? shift?)))))))
 
 (defn- handle-enter-commit
-  [state props]
-  (let [raw (:input/draft state)
-        {:keys [ok value] :as parsed} (parse-raw raw props)
+  [{:input/keys [draft] :as state} props]
+  (let [{:keys [ok value] :as parsed} (parse-raw draft props)
         s1 (apply-validation (assoc state :input/touched? true)
-                             raw parsed props)]
+                             draft parsed props)]
     (if ok
       {:state (mark-committed s1 value)
        :effects [[:fx/prevent-default] [:fx/cancel-debounce]
@@ -338,12 +335,11 @@
 
 (defn on-key-down
   "Handles IME-safe Enter commit and optional Escape clear."
-  [state key-evt props]
+  [state {:keys [key] :as key-evt} {:input/keys [clear-on-escape?] :as props}]
   (cond
     (ime-key-event? state key-evt) {:state state :effects []}
     (enter-commit? key-evt props) (handle-enter-commit state props)
-    (and (= "Escape" (:key key-evt)) (:input/clear-on-escape? props))
-    (clear state props)
+    (and (= "Escape" key) clear-on-escape?) (clear state props)
     :else {:state state :effects []}))
 
 (defn toggle-password
@@ -353,14 +349,14 @@
 
 (defn reset
   "Resets input state to the provided domain value."
-  [state value props]
-  (init-state (assoc props :input/value value :input/id (:input/id state))))
+  [{:input/keys [id] :as state} value props]
+  (init-state (assoc props :input/value value :input/id id)))
 
 (defn- html-input-type
-  [state props]
-  (let [t (or (:input/type props) :text)]
+  [{:input/keys [password-shown?]} {:input/keys [type]}]
+  (let [t (or type :text)]
     (case t
-      :password (if (:input/password-shown? state) "text" "password")
+      :password (if password-shown? "text" "password")
       :number "text"
       :code "textarea"
       (name t))))

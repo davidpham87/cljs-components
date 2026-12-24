@@ -34,11 +34,11 @@
 
 (defn build-trigger-attrs
   "Builds accessible trigger button attrs inside card heading."
-  [{:card/keys [id expanded?]} props]
+  [{:card/keys [id expanded?]} {:card/keys [disabled?]}]
   {:type "button"
    :aria-expanded (boolean expanded?)
    :aria-controls (panel-id id)
-   :disabled (boolean (:card/disabled? props))})
+   :disabled (boolean disabled?)})
 
 (defn build-panel-attrs
   "Builds panel attributes synchronized with expanded state."
@@ -48,8 +48,8 @@
 
 (defn build-slot-state
   "Builds semantic data-state attr for card slots."
-  [state]
-  {:data-state (if (:card/expanded? state) "open" "closed")})
+  [{:card/keys [expanded?]}]
+  {:data-state (if expanded? "open" "closed")})
 
 (defn valid-state?
   "Validates state against CardState."

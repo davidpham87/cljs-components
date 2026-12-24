@@ -58,8 +58,8 @@
 
 (defn reconcile-external
   "Syncs controlled external :popover/open? when it changes."
-  [state ext-open?]
-  (if (= ext-open? (:popover/last-external state))
+  [{:popover/keys [last-external] :as state} ext-open?]
+  (if (= ext-open? last-external)
     state
     (assoc state
            :popover/open? (boolean ext-open?)
@@ -67,8 +67,8 @@
 
 (defn on-key-down
   "Pure keyboard transition; Escape closes and restores trigger focus."
-  [state key-name]
-  (if (and (= "Escape" key-name) (:popover/open? state))
+  [{:popover/keys [open?] :as state} key-name]
+  (if (and (= "Escape" key-name) open?)
     {:state (close-popover state)
      :close? true
      :restore-focus? true

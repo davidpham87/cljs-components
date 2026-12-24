@@ -44,9 +44,9 @@
 
 (defn build-list-attrs
   "Builds container attributes for the virtualized list viewport."
-  [props]
+  [{:virtual-list/keys [aria-label]}]
   {:role "list"
-   :aria-label (or (:virtual-list/aria-label props) "Virtual list")})
+   :aria-label (or aria-label "Virtual list")})
 
 (defn build-row-attrs
   "Builds ARIA positional attributes for row at 0-based idx."

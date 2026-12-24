@@ -53,11 +53,11 @@
   (let [sz (count nodes)]
     (reduce-kv
      (fn [out idx node]
-       (let [row (make-row node level parent-id idx sz expanded-set)
+       (let [{:keys [expanded?] nid :node/id children :node/children
+              :as row} (make-row node level parent-id idx sz expanded-set)
              out' (conj out row)]
-         (if (:expanded? row)
-           (flatten-level (:node/children node) expanded-set
-                          (inc level) (:node/id row) out')
+         (if expanded?
+           (flatten-level children expanded-set (inc level) nid out')
            out')))
      acc
      (vec (or nodes [])))))
@@ -69,17 +69,17 @@
 
 (defn- find-row
   [rows node-id]
-  (some #(when (= node-id (:node/id %)) %) rows))
+  (some (fn [{:node/keys [id] :as row}] (when (= node-id id) row)) rows))
 
 (defn sibling-branch-ids
   "Returns vector of branch node IDs sharing the same parent as node-id."
   [nodes expanded-set node-id]
   (let [rows (flatten-visible nodes expanded-set)
-        target (find-row rows node-id)
-        pid (:parent-id target)]
+        {target-pid :parent-id :as target} (find-row rows node-id)]
     (if target
       (->> rows
-           (filter #(and (= pid (:parent-id %)) (:has-children? %)))
+           (filter (fn [{:keys [parent-id has-children?]}]
+                     (and (= target-pid parent-id) has-children?)))
            (mapv :node/id))
       [])))
 
@@ -109,23 +109,23 @@
 
 (defn toggle-expand
   "Toggles expansion state of branch node-id."
-  [state node-id]
-  (if (contains? (:tree/expanded state) node-id)
+  [{:tree/keys [expanded] :as state} node-id]
+  (if (contains? expanded node-id)
     (collapse-node state node-id)
     (expand-node state node-id)))
 
 (defn expand-siblings
   "Expands all branch siblings sharing node-id's parent level."
-  [state nodes node-id]
-  (let [sids (sibling-branch-ids nodes (:tree/expanded state) node-id)]
+  [{:tree/keys [expanded] :as state} nodes node-id]
+  (let [sids (sibling-branch-ids nodes expanded node-id)]
     (update state :tree/expanded into sids)))
 
 (defn select-node
   "Selects an enabled node (single or multi toggle)."
   [{:tree/keys [expanded multi? selected] :as state} nodes node-id]
   (let [rows (flatten-visible nodes expanded)
-        row (find-row rows node-id)]
-    (if (or (nil? row) (:node/disabled? row))
+        {:node/keys [disabled?] :as row} (find-row rows node-id)]
+    (if (or (nil? row) disabled?)
       state
       (let [sel (if multi?
                   (if (contains? selected node-id)
@@ -141,7 +141,7 @@
     (and has-children? (not expanded?))
     {:state (expand-node state nid) :focus-id nid :prevent-default? true}
     (and has-children? expanded?)
-    (let [kids (filter #(= nid (:parent-id %)) rows)
+    (let [kids (filter (fn [{:keys [parent-id]}] (= nid parent-id)) rows)
           nxt (roving/first-enabled-id (vec kids) roving-opts)]
       {:state (cond-> state nxt (assoc :tree/active-id nxt))
        :focus-id nxt :prevent-default? true})

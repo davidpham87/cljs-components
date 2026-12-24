@@ -131,13 +131,13 @@
     (or (= "Enter" key-name) (= "," key-name))
     (if (str/blank? draft)
       {:state state :prevent-default? false :changed? false}
-      (let [nxt (add-tag state draft props)]
+      (let [{new-tags :tag-input/tags :as nxt} (add-tag state draft props)]
         {:state nxt :prevent-default? true
-         :changed? (not= tags (:tag-input/tags nxt))}))
+         :changed? (not= tags new-tags)}))
     (and (= "Backspace" key-name) (str/blank? draft))
-    (let [nxt (remove-last-tag state)]
+    (let [{new-tags :tag-input/tags :as nxt} (remove-last-tag state)]
       {:state nxt :prevent-default? false
-       :changed? (not= tags (:tag-input/tags nxt))})
+       :changed? (not= tags new-tags)})
     :else {:state state :prevent-default? false :changed? false}))
 
 (defn build-remove-attrs

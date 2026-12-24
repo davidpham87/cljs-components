@@ -86,7 +86,7 @@
 
 (defn- find-by-key
   [norm-opts k]
-  (some #(when (= k (:option/key %)) %) norm-opts))
+  (some (fn [{:option/keys [key] :as opt}] (when (= k key) opt)) norm-opts))
 
 (defn toggle-key
   "Toggles or selects an enabled option by its encoded :option/key."

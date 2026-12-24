@@ -100,7 +100,7 @@
 
 (defn- find-by-key
   [norm-opts k]
-  (some #(when (= k (:option/key %)) %) norm-opts))
+  (some (fn [{:option/keys [key] :as opt}] (when (= k key) opt)) norm-opts))
 
 (defn- find-by-value
   [norm-opts v]
@@ -119,11 +119,12 @@
         has-val? (contains? props :radio-group/value)
         init-v (if has-val? value default-value)
         has-init? (or has-val? (contains? props :radio-group/default-value))
-        match (when has-init? (find-by-value opts init-v))
-        sel-k (:option/key match)
+        {:option/keys [key value] :as match}
+        (when has-init? (find-by-value opts init-v))
+        sel-k key
         errs (error->vec error)]
     {:radio-group/id (or id "cc-radio-group")
-     :radio-group/value (:option/value match)
+     :radio-group/value value
      :radio-group/selected-key sel-k
      :radio-group/focused-key (resolve-focus-key opts sel-k)
      :radio-group/last-external (when has-val? value)

@@ -112,9 +112,8 @@
 (defn group-items
   "Groups items preserving first-seen group order."
   [items]
-  (let [order (reduce (fn [acc item]
-                        (let [g (:item/group item)]
-                          (if (some #(= % g) acc) acc (conj acc g))))
+  (let [order (reduce (fn [acc {:item/keys [group]}]
+                        (if (some #(= % group) acc) acc (conj acc group)))
                       []
                       (or items []))
         by-g (group-by :item/group (or items []))]
@@ -132,8 +131,8 @@
 
 (defn open-palette
   "Opens command palette, clears query, and activates first enabled item."
-  [state items]
-  (let [vis (filter-items items "" (:command/recent-ids state))
+  [{:command/keys [recent-ids] :as state} items]
+  (let [vis (filter-items items "" recent-ids)
         first-id (roving/first-enabled-id vis roving-opts)]
     (assoc state
            :command/open? true
@@ -150,23 +149,23 @@
 
 (defn toggle-palette
   "Toggles command palette open/closed state."
-  [state items]
-  (if (:command/open? state)
+  [{:command/keys [open?] :as state} items]
+  (if open?
     (close-palette state)
     (open-palette state items)))
 
 (defn set-query
   "Updates search query and activates best matching enabled item."
-  [state query items]
+  [{:command/keys [recent-ids] :as state} query items]
   (let [q (str (or query ""))
-        vis (filter-items items q (:command/recent-ids state))
+        vis (filter-items items q recent-ids)
         first-id (roving/first-enabled-id vis roving-opts)]
     (assoc state :command/query q :command/active-id first-id)))
 
 (defn record-recent
   "Prepends item-id to bounded recent history (max 5 unique IDs)."
-  [state item-id]
-  (let [prev (remove #(= item-id %) (:command/recent-ids state))]
+  [{:command/keys [recent-ids] :as state} item-id]
+  (let [prev (remove #(= item-id %) recent-ids)]
     (assoc state :command/recent-ids (vec (take 5 (cons item-id prev))))))
 
 (defn select-item
@@ -180,14 +179,13 @@
      :effects [[:fx/emit-select id item]]}))
 
 (defn- find-visible-active
-  [state vis]
-  (let [aid (:command/active-id state)]
-    (some #(when (= aid (:item/id %)) %) vis)))
+  [{:command/keys [active-id]} vis]
+  (some (fn [{:item/keys [id] :as item}] (when (= active-id id) item)) vis))
 
 (defn- handle-enter
   [state vis]
-  (let [hit (find-visible-active state vis)]
-    (if (and hit (not (:item/disabled? hit)))
+  (let [{:item/keys [disabled?] :as hit} (find-visible-active state vis)]
+    (if (and hit (not disabled?))
       (assoc (select-item state hit) :prevent-default? true
              :action :select :item hit)
       {:state state :effects [] :prevent-default? false :action :none})))
@@ -210,8 +208,8 @@
 
 (defn reconcile-external
   "Syncs controlled external :command/open? when it changes."
-  [state ext-open? items]
-  (if (= ext-open? (:command/last-external state))
+  [{:command/keys [last-external] :as state} ext-open? items]
+  (if (= ext-open? last-external)
     state
     (let [s1 (assoc state :command/last-external ext-open?)]
       (if ext-open? (open-palette s1 items) (close-palette s1)))))
@@ -240,8 +238,8 @@
 
 (defn build-list-attrs
   "Builds listbox container attributes."
-  [state]
-  {:id (list-id (:command/id state))
+  [{:command/keys [id]}]
+  {:id (list-id id)
    :role "listbox"
    :aria-label "Commands"})
 
