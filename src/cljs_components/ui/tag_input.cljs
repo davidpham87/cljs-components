@@ -36,7 +36,7 @@
      (when err
        [:div (style/slot-attrs slots :error nil
                                {:id (ti/error-id id) :role "alert"})
-        (str (:error/message err))])
+        (let [{:error/keys [message]} err] (str message))])
      [:span (style/slot-attrs slots :status nil
                               {:id (ti/status-id id)
                                :role "status"
