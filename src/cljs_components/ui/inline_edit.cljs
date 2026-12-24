@@ -44,23 +44,23 @@
         nil))))
 
 (defn- render-edit-actions
-  [slots st-atom trigger-ref props]
+  [slots st-atom trigger-ref
+   {:inline-edit/keys [save-label cancel-label] :as props}]
   [:div (style/slot-attrs slots :actions)
    [:button (style/slot-attrs slots :save-btn nil
                               {:type "button"
                                :on-click #(run-commit! st-atom trigger-ref
                                                        props)})
-    (or (:inline-edit/save-label props) "Save")]
+    (or save-label "Save")]
    [:button (style/slot-attrs slots :cancel-btn nil
                               {:type "button"
                                :on-click #(run-cancel! st-atom trigger-ref
                                                        props)})
-    (or (:inline-edit/cancel-label props) "Cancel")]])
+    (or cancel-label "Cancel")]])
 
 (defn- render-edit-mode
-  [slots st st-atom trigger-ref props]
-  (let [id (:inline-edit/id st)
-        err (first (:inline-edit/errors st))]
+  [slots {:inline-edit/keys [id errors] :as st} st-atom trigger-ref props]
+  (let [err (first errors)]
     [:<>
      [:div (style/slot-attrs slots :form)
       [:input (merge (style/slot-attrs slots :input)
@@ -76,11 +76,10 @@
         (str (:error/message err))])]))
 
 (defn- render-view-mode
-  [slots st st-atom trigger-ref props]
-  (let [disp (ti/format-value (:inline-edit/value st) props)
-        shown (if (= "" disp)
-                (or (:inline-edit/placeholder props) "Click to edit")
-                disp)]
+  [slots {:inline-edit/keys [value] :as st} st-atom trigger-ref
+   {:inline-edit/keys [placeholder] :as props}]
+  (let [disp (ti/format-value value props)
+        shown (if (= "" disp) (or placeholder "Click to edit") disp)]
     [:button (merge (style/slot-attrs slots :trigger)
                     (ie/build-trigger-attrs st props)
                     {:ref #(reset! trigger-ref %)
@@ -89,17 +88,17 @@
 
 (defn inline-edit
   "Renders view/edit inline field with validation and trigger focus restore."
-  [props]
+  [{:inline-edit/keys [value] :as props}]
   (r/with-let [st-atom (r/atom (ie/init-state props))
                trigger-ref (atom nil)]
     (when (contains? props :inline-edit/value)
       (let [cur @st-atom
-            nxt (ie/reconcile-external cur (:inline-edit/value props) props)]
+            nxt (ie/reconcile-external cur value props)]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
-    (let [st @st-atom
+    (let [{:inline-edit/keys [editing?] :as st} @st-atom
           slots (style/resolve-slots props :inline-edit st)
           s-attr {:data-state (ie/data-state st props)}]
       [:div (style/slot-attrs slots :root s-attr)
-       (if (:inline-edit/editing? st)
+       (if editing?
          [render-edit-mode slots st st-atom trigger-ref props]
          [render-view-mode slots st st-atom trigger-ref props])])))

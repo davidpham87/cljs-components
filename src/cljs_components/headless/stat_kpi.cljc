@@ -19,9 +19,11 @@
   [cols]
   (mapv (fn [c]
           (if (map? c)
-            {:col/key (or (:col/key c) (:key c))
-             :col/label (str (or (:col/label c) (:label c)
-                                 (some-> (:col/key c) name) ""))}
+            (let [{col-k :col/key col-l :col/label
+                   plain-k :key plain-l :label} c
+                  k (or col-k plain-k)]
+              {:col/key k
+               :col/label (str (or col-l plain-l (some-> col-k name) ""))})
             {:col/key c :col/label (if (keyword? c) (name c) (str c))}))
         (or cols [])))
 

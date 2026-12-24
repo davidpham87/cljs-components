@@ -30,23 +30,24 @@
     label]])
 
 (defn- render-pagination-body
-  [st on-go-to on-prev on-next props]
+  [{:pagination/keys [page total-pages] :as st} on-go-to on-prev on-next
+   {:pagination/keys [sibling-count boundary-count show-summary?
+                      prev-text next-text] :as props}]
   (let [slots (style/resolve-slots props :pagination st)
-        win {:sibling-count (or (:pagination/sibling-count props) 1)
-             :boundary-count (or (:pagination/boundary-count props) 1)}
-        tokens (pg/page-items (:pagination/page st)
-                              (:pagination/total-pages st) win)
-        show-sum? (and (not (false? (:pagination/show-summary? props)))
+        win {:sibling-count (or sibling-count 1)
+             :boundary-count (or boundary-count 1)}
+        tokens (pg/page-items page total-pages win)
+        show-sum? (and (not (false? show-summary?))
                        (contains? props :pagination/total-items))]
     [:nav (merge (style/slot-attrs slots :root nil) (pg/build-nav-attrs props))
      (when show-sum?
        [:div (style/slot-attrs slots :summary) (pg/page-range-summary st)])
      [:ul (style/slot-attrs slots :list)
       [render-step-item slots :prev-btn (pg/build-prev-attrs st props)
-       (or (:pagination/prev-text props) "Previous") on-prev]
+       (or prev-text "Previous") on-prev]
       (doall (map-indexed #(render-item slots st %1 %2 on-go-to props) tokens))
       [render-step-item slots :next-btn (pg/build-next-attrs st props)
-       (or (:pagination/next-text props) "Next") on-next]]]))
+       (or next-text "Next") on-next]]]))
 
 (defn- pagination-reframe
   [rf-id props]
@@ -61,14 +62,13 @@
     (finally (rf/dispatch [::rf-pg/dispose rf-id]))))
 
 (defn- pagination-local
-  [props]
+  [{:keys [on-change] :as props}]
   (r/with-let [st-atom (r/atom (pg/init-state props))]
     (let [cur @st-atom
           nxt (pg/reconcile-external cur props)]
       (when-not (identical? cur nxt) (reset! st-atom nxt)))
-    (let [notify (fn [nxt]
-                   (when-let [f (:on-change props)]
-                     (f (:pagination/page nxt))))
+    (let [notify (fn [{p :pagination/page}]
+                   (when on-change (on-change p)))
           on-go #(notify (swap! st-atom pg/go-to-page %))
           on-prev #(notify (swap! st-atom pg/prev-page))
           on-next #(notify (swap! st-atom pg/next-page))]
@@ -76,7 +76,7 @@
 
 (defn pagination
   "Renders accessible pagination (Controlled or Re-frame via :rf/id)."
-  [props]
-  (if-let [rf-id (:rf/id props)]
-    [pagination-reframe rf-id props]
+  [{:keys [rf/id] :as props}]
+  (if id
+    [pagination-reframe id props]
     [pagination-local props]))

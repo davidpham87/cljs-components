@@ -29,10 +29,11 @@
   "Normalizes a primitive or map option into canonical :option/* shape."
   [opt]
   (if (map? opt)
-    (let [v (if (contains? opt :option/value) (:option/value opt) (:value opt))
-          lbl (or (:option/label opt) (:label opt)
-                  (if (keyword? v) (name v) (str v)))
-          dis? (boolean (or (:option/disabled? opt) (:disabled opt)))]
+    (let [{:option/keys [label disabled?] opt-val :option/value
+           plain-val :value plain-label :label plain-dis :disabled} opt
+          v (if (contains? opt :option/value) opt-val plain-val)
+          lbl (or label plain-label (if (keyword? v) (name v) (str v)))
+          dis? (boolean (or disabled? plain-dis))]
       {:option/value v :option/key (encode-key v)
        :option/label (str lbl) :option/disabled? dis?})
     {:option/value opt :option/key (encode-key opt)
@@ -50,10 +51,10 @@
   (str group-id "-item-" (hash opt-key)))
 
 (defn- roving-cfg
-  [props]
+  [{:toggle-group/keys [orientation]}]
   {:id-key :option/key
    :disabled-key :option/disabled?
-   :orientation (or (:toggle-group/orientation props) :horizontal)
+   :orientation (or orientation :horizontal)
    :wrap? true})
 
 (defn- normalize-value
@@ -64,27 +65,24 @@
 
 (defn selected?
   "Returns true when opt-val is selected in the current group state."
-  [state opt-val]
-  (if (= :multiple (:toggle-group/type state))
-    (boolean (some #{opt-val} (:toggle-group/value state)))
-    (= opt-val (:toggle-group/value state))))
+  [{tg-type :toggle-group/type tg-val :toggle-group/value} opt-val]
+  (if (= :multiple tg-type)
+    (boolean (some #{opt-val} tg-val))
+    (= opt-val tg-val)))
 
 (defn init-state
   "Constructs initial toggle-group state from props."
-  [props]
-  (let [tg-type (if (= :multiple (:toggle-group/type props)) :multiple :single)
-        norm (normalize-options (:toggle-group/options props))
-        raw (if (contains? props :toggle-group/value)
-              (:toggle-group/value props)
-              (:toggle-group/default-value props))
-        val (normalize-value tg-type raw)
-        cfg (roving-cfg props)
-        fk (roving/first-enabled-id norm cfg)]
-    {:toggle-group/id (or (:toggle-group/id props) "cc-toggle-group")
-     :toggle-group/type tg-type
-     :toggle-group/value val
-     :toggle-group/focused-key fk
-     :toggle-group/last-external (:toggle-group/value props)}))
+  [{:toggle-group/keys [id options value default-value]
+    tg-type :toggle-group/type :as props}]
+  (let [eff-type (if (= :multiple tg-type) :multiple :single)
+        norm (normalize-options options)
+        raw (if (contains? props :toggle-group/value) value default-value)
+        cfg (roving-cfg props)]
+    {:toggle-group/id (or id "cc-toggle-group")
+     :toggle-group/type eff-type
+     :toggle-group/value (normalize-value eff-type raw)
+     :toggle-group/focused-key (roving/first-enabled-id norm cfg)
+     :toggle-group/last-external value}))
 
 (defn- find-by-key
   [norm-opts k]
@@ -92,29 +90,30 @@
 
 (defn toggle-key
   "Toggles or selects an enabled option by its encoded :option/key."
-  [state norm-opts opt-key]
-  (let [match (find-by-key norm-opts opt-key)]
-    (if (or (nil? match) (:option/disabled? match))
+  [{tg-type :toggle-group/type tg-val :toggle-group/value :as state}
+   norm-opts opt-key]
+  (let [{:option/keys [disabled? value] :as match}
+        (find-by-key norm-opts opt-key)]
+    (if (or (nil? match) disabled?)
       state
-      (let [v (:option/value match)
-            nxt (if (= :multiple (:toggle-group/type state))
-                  (let [cur (vec (or (:toggle-group/value state) []))]
-                    (if (some #{v} cur)
-                      (vec (remove #{v} cur))
-                      (conj cur v)))
-                  v)]
+      (let [nxt (if (= :multiple tg-type)
+                  (let [cur (vec (or tg-val []))]
+                    (if (some #{value} cur)
+                      (vec (remove #{value} cur))
+                      (conj cur value)))
+                  value)]
         (assoc state
                :toggle-group/value nxt
                :toggle-group/focused-key opt-key)))))
 
 (defn reconcile-external
   "Syncs external :toggle-group/value changes into state."
-  [state ext-val]
-  (if (= ext-val (:toggle-group/last-external state))
+  [{:toggle-group/keys [last-external] tg-type :toggle-group/type :as state}
+   ext-val]
+  (if (= ext-val last-external)
     state
     (assoc state
-           :toggle-group/value (normalize-value (:toggle-group/type state)
-                                                ext-val)
+           :toggle-group/value (normalize-value tg-type ext-val)
            :toggle-group/last-external ext-val)))
 
 (defn- map-rtl-key
@@ -128,19 +127,16 @@
 
 (defn on-key-down
   "Pure roving handler with RTL reversal; returns {:state :focus-key ...}."
-  [state norm-opts key-name props]
+  [{:toggle-group/keys [focused-key] tg-type :toggle-group/type :as state}
+   norm-opts key-name {:toggle-group/keys [dir] :as props}]
   (let [cfg (roving-cfg props)
-        dir (:toggle-group/dir props)
         eff-key (map-rtl-key key-name dir (:orientation cfg))
-        cur (or (:toggle-group/focused-key state)
-                (roving/first-enabled-id norm-opts cfg))
+        cur (or focused-key (roving/first-enabled-id norm-opts cfg))
         target (roving/move norm-opts cur eff-key cfg)]
     (cond
       target
       (let [s1 (assoc state :toggle-group/focused-key target)
-            s2 (if (= :single (:toggle-group/type state))
-                 (toggle-key s1 norm-opts target)
-                 s1)]
+            s2 (if (= :single tg-type) (toggle-key s1 norm-opts target) s1)]
         {:state s2 :focus-key target :prevent-default? true})
       (#{"Enter" " "} key-name)
       {:state (if cur (toggle-key state norm-opts cur) state)
@@ -149,33 +145,31 @@
 
 (defn build-group-attrs
   "Builds container attributes: radiogroup (:single) or group (:multiple)."
-  [state props]
-  (let [orient (if (= :vertical (:toggle-group/orientation props))
-                 "vertical" "horizontal")
-        dir (if (= :rtl (:toggle-group/dir props)) "rtl" "ltr")]
-    (cond-> {:id (:toggle-group/id state)
-             :role (if (= :multiple (:toggle-group/type state))
-                     "group" "radiogroup")
-             :dir dir
+  [{:toggle-group/keys [id] tg-type :toggle-group/type}
+   {:toggle-group/keys [orientation dir aria-label]}]
+  (let [orient (if (= :vertical orientation) "vertical" "horizontal")
+        dir-str (if (= :rtl dir) "rtl" "ltr")]
+    (cond-> {:id id
+             :role (if (= :multiple tg-type) "group" "radiogroup")
+             :dir dir-str
              :data-orientation orient}
-      (:toggle-group/aria-label props)
-      (assoc :aria-label (:toggle-group/aria-label props)))))
+      aria-label (assoc :aria-label aria-label))))
 
 (defn build-item-attrs
   "Builds button attributes with roving tabindex and checked/pressed state."
-  [state norm-opts opt props]
-  (let [ok (:option/key opt)
-        sel? (selected? state (:option/value opt))
-        dis? (boolean (or (:toggle-group/disabled? props)
-                          (:option/disabled? opt)))
-        cfg (roving-cfg props)
-        fk (or (:toggle-group/focused-key state)
-               (roving/first-enabled-id norm-opts cfg))
-        base {:id (option-dom-id (:toggle-group/id state) ok)
+  [{:toggle-group/keys [id focused-key] tg-type :toggle-group/type :as state}
+   norm-opts
+   {ok :option/key opt-val :option/value opt-dis? :option/disabled?}
+   {grp-dis? :toggle-group/disabled? :as props}]
+  (let [sel? (selected? state opt-val)
+        dis? (boolean (or grp-dis? opt-dis?))
+        fk (or focused-key
+               (roving/first-enabled-id norm-opts (roving-cfg props)))
+        base {:id (option-dom-id id ok)
               :type "button" :disabled dis?
               :tab-index (if (and (= ok fk) (not dis?)) 0 -1)
               :data-state (if sel? "on" "off")}]
-    (if (= :multiple (:toggle-group/type state))
+    (if (= :multiple tg-type)
       (assoc base :aria-pressed sel?)
       (assoc base :role "radio" :aria-checked sel?))))
 

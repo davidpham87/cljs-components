@@ -59,22 +59,22 @@
 
 (defn data-state
   "Returns 'indeterminate', 'checked', or 'unchecked' for data-state."
-  [state]
+  [{:checkbox/keys [checked? indeterminate?]}]
   (cond
-    (:checkbox/indeterminate? state) "indeterminate"
-    (:checkbox/checked? state) "checked"
+    indeterminate? "indeterminate"
+    checked? "checked"
     :else "unchecked"))
 
 (defn init-state
   "Constructs initial tri-state checkbox state from props."
-  [props]
-  (let [checked? (boolean (:checkbox/checked? props))
-        indet? (boolean (:checkbox/indeterminate? props))
-        errs (error->vec (:checkbox/error props))]
-    {:checkbox/id (or (:checkbox/id props) "cc-checkbox")
-     :checkbox/checked? checked?
-     :checkbox/indeterminate? indet?
-     :checkbox/last-external [checked? indet?]
+  [{:checkbox/keys [id checked? indeterminate? error]}]
+  (let [c? (boolean checked?)
+        ind? (boolean indeterminate?)
+        errs (error->vec error)]
+    {:checkbox/id (or id "cc-checkbox")
+     :checkbox/checked? c?
+     :checkbox/indeterminate? ind?
+     :checkbox/last-external [c? ind?]
      :checkbox/valid? (empty? errs)
      :checkbox/errors errs}))
 
@@ -82,10 +82,10 @@
   "Toggles checkbox state; indeterminate resolves to checked=true."
   ([state]
    (toggle state false))
-  ([state disabled?]
+  ([{:checkbox/keys [indeterminate?] :as state} disabled?]
    (if disabled?
      state
-     (if (:checkbox/indeterminate? state)
+     (if indeterminate?
        (assoc state :checkbox/indeterminate? false :checkbox/checked? true)
        (update state :checkbox/checked? not)))))
 
@@ -103,9 +103,9 @@
 
 (defn reconcile-external
   "Syncs external [checked? indeterminate?] tuple when changed."
-  [state ext-checked? ext-indet?]
+  [{:checkbox/keys [last-external] :as state} ext-checked? ext-indet?]
   (let [sig [(boolean ext-checked?) (boolean ext-indet?)]]
-    (if (= sig (:checkbox/last-external state))
+    (if (= sig last-external)
       state
       (assoc state
              :checkbox/checked? (first sig)
@@ -114,58 +114,52 @@
 
 (defn reconcile-error
   "Updates validity and error vector when external error changes."
-  [state err]
+  [{:checkbox/keys [errors valid?] :as state} err]
   (let [errs (error->vec err)
-        valid? (empty? errs)]
-    (if (and (= errs (:checkbox/errors state))
-             (= valid? (:checkbox/valid? state)))
+        v? (empty? errs)]
+    (if (and (= errs errors) (= v? valid?))
       state
-      (assoc state :checkbox/valid? valid? :checkbox/errors errs))))
+      (assoc state :checkbox/valid? v? :checkbox/errors errs))))
 
 (defn aria-checked-value
   "Returns 'mixed' when indeterminate, else 'true' or 'false'."
-  [state]
+  [{:checkbox/keys [checked? indeterminate?]}]
   (cond
-    (:checkbox/indeterminate? state) "mixed"
-    (:checkbox/checked? state) "true"
+    indeterminate? "mixed"
+    checked? "true"
     :else "false"))
 
 (defn- optional-input-attrs
-  [base desc props]
-  (let [val (:checkbox/value props)
-        lbl (:checkbox/aria-label props)]
-    (cond-> base
-      desc (assoc :aria-describedby desc)
-      (:checkbox/required? props) (assoc :required true :aria-required "true")
-      (:checkbox/name props) (assoc :name (:checkbox/name props))
-      (some? val) (assoc :value (str val))
-      lbl (assoc :aria-label lbl)
-      (:checkbox/disabled? props) (assoc :data-disabled "true"))))
+  [base desc {:checkbox/keys [required? value aria-label disabled?]
+              cb-name :checkbox/name}]
+  (cond-> base
+    desc (assoc :aria-describedby desc)
+    required? (assoc :required true :aria-required "true")
+    cb-name (assoc :name cb-name)
+    (some? value) (assoc :value (str value))
+    aria-label (assoc :aria-label aria-label)
+    disabled? (assoc :data-disabled "true")))
 
 (defn build-input-attrs
   "Builds accessible <input type='checkbox'> attribute map."
-  [state props]
-  (let [id (:checkbox/id state)
-        desc (described-by id (:checkbox/valid? state)
-                           (:checkbox/errors state)
-                           (:checkbox/description props)
-                           (:checkbox/helper props))
-        invalid? (false? (:checkbox/valid? state))
+  [{:checkbox/keys [id valid? errors checked?] :as state}
+   {:checkbox/keys [description helper disabled?] :as props}]
+  (let [desc (described-by id valid? errors description helper)
         base {:id id
               :type "checkbox"
-              :checked (boolean (:checkbox/checked? state))
-              :disabled (boolean (:checkbox/disabled? props))
+              :checked (boolean checked?)
+              :disabled (boolean disabled?)
               :aria-checked (aria-checked-value state)
-              :aria-invalid (if invalid? "true" "false")
+              :aria-invalid (if (false? valid?) "true" "false")
               :data-state (data-state state)}]
     (optional-input-attrs base desc props)))
 
 (defn init-group-state
   "Constructs initial checkbox-group state from props."
-  [props]
-  (let [vals-vec (vec (distinct (or (:checkbox-group/values props) [])))
-        errs (error->vec (:checkbox-group/error props))]
-    {:checkbox-group/id (or (:checkbox-group/id props) "cc-checkbox-group")
+  [{:checkbox-group/keys [id values error]}]
+  (let [vals-vec (vec (distinct (or values [])))
+        errs (error->vec error)]
+    {:checkbox-group/id (or id "cc-checkbox-group")
      :checkbox-group/values vals-vec
      :checkbox-group/last-external vals-vec
      :checkbox-group/valid? (empty? errs)
@@ -173,23 +167,22 @@
 
 (defn group-selected?
   "Returns true when item-val is currently selected in group state."
-  [state item-val]
-  (boolean (some #{item-val} (:checkbox-group/values state))))
+  [{:checkbox-group/keys [values]} item-val]
+  (boolean (some #{item-val} values)))
 
 (defn toggle-group-value
   "Adds or removes item-val from group state values."
-  [state item-val]
-  (let [cur (:checkbox-group/values state)
-        nxt (if (some #{item-val} cur)
-              (vec (remove #{item-val} cur))
-              (conj cur item-val))]
+  [{:checkbox-group/keys [values] :as state} item-val]
+  (let [nxt (if (some #{item-val} values)
+              (vec (remove #{item-val} values))
+              (conj values item-val))]
     (assoc state :checkbox-group/values nxt)))
 
 (defn reconcile-group-external
   "Syncs external group values vector when changed."
-  [state ext-values]
+  [{:checkbox-group/keys [last-external] :as state} ext-values]
   (let [norm (vec (distinct (or ext-values [])))]
-    (if (= norm (:checkbox-group/last-external state))
+    (if (= norm last-external)
       state
       (assoc state
              :checkbox-group/values norm
@@ -197,33 +190,27 @@
 
 (defn reconcile-group-error
   "Updates group validity and error vector when external error changes."
-  [state err]
+  [{:checkbox-group/keys [errors valid?] :as state} err]
   (let [errs (error->vec err)
-        valid? (empty? errs)]
-    (if (and (= errs (:checkbox-group/errors state))
-             (= valid? (:checkbox-group/valid? state)))
+        v? (empty? errs)]
+    (if (and (= errs errors) (= v? valid?))
       state
       (assoc state
-             :checkbox-group/valid? valid?
+             :checkbox-group/valid? v?
              :checkbox-group/errors errs))))
 
 (defn build-group-attrs
   "Builds accessible <fieldset> attribute map for checkbox-group."
-  [state props]
-  (let [id (:checkbox-group/id state)
-        desc (described-by id (:checkbox-group/valid? state)
-                           (:checkbox-group/errors state)
-                           nil
-                           (:checkbox-group/helper props))
+  [{:checkbox-group/keys [id valid? errors]}
+   {:checkbox-group/keys [helper disabled? aria-label]}]
+  (let [desc (described-by id valid? errors nil helper)
         base {:id id
               :role "group"
-              :disabled (boolean (:checkbox-group/disabled? props))
-              :aria-invalid (if (false? (:checkbox-group/valid? state))
-                              "true" "false")}]
+              :disabled (boolean disabled?)
+              :aria-invalid (if (false? valid?) "true" "false")}]
     (cond-> base
       desc (assoc :aria-describedby desc)
-      (:checkbox-group/aria-label props)
-      (assoc :aria-label (:checkbox-group/aria-label props)))))
+      aria-label (assoc :aria-label aria-label))))
 
 (defn valid-state?
   "Validates a state map against CheckboxState."

@@ -41,22 +41,21 @@
 
 (defn init-state
   "Constructs initial accordion state from props."
-  [props]
-  (let [items (or (:accordion/items props) [])
-        mult? (boolean (:accordion/multiple? props))
+  [{:accordion/keys [id items multiple? collapsible? expanded default-expanded]
+    :as props}]
+  (let [norm-items (or items [])
+        mult? (boolean multiple?)
         coll? (if (contains? props :accordion/collapsible?)
-                (boolean (:accordion/collapsible? props))
+                (boolean collapsible?)
                 true)
-        raw (or (:accordion/expanded props)
-                (:accordion/default-expanded props)
-                [])
+        raw (or expanded default-expanded [])
         exp-set (set (if mult? raw (take 1 raw)))]
-    {:accordion/id (or (:accordion/id props) "cc-accordion")
+    {:accordion/id (or id "cc-accordion")
      :accordion/expanded exp-set
-     :accordion/focused-id (roving/first-enabled-id items roving-opts)
+     :accordion/focused-id (roving/first-enabled-id norm-items roving-opts)
      :accordion/multiple? mult?
      :accordion/collapsible? coll?
-     :accordion/last-external (:accordion/expanded props)}))
+     :accordion/last-external expanded}))
 
 (defn- disabled-item?
   [items item-id]
@@ -64,17 +63,14 @@
 
 (defn toggle-item
   "Toggles item-id respecting :multiple?, :collapsible?, and disabled flags."
-  [state items item-id]
+  [{:accordion/keys [expanded multiple? collapsible?] :as state} items item-id]
   (if (disabled-item? items item-id)
     state
-    (let [exp (:accordion/expanded state)
-          open? (contains? exp item-id)
-          mult? (:accordion/multiple? state)
-          coll? (:accordion/collapsible? state)
+    (let [open? (contains? expanded item-id)
           nxt (cond
-                (and open? (not mult?) (not coll?)) exp
-                open? (disj exp item-id)
-                mult? (conj exp item-id)
+                (and open? (not multiple?) (not collapsible?)) expanded
+                open? (disj expanded item-id)
+                multiple? (conj expanded item-id)
                 :else #{item-id})]
       (assoc state
              :accordion/expanded nxt
@@ -82,20 +78,19 @@
 
 (defn reconcile-external
   "Syncs external :accordion/expanded collection when changed."
-  [state ext-expanded]
-  (if (= ext-expanded (:accordion/last-external state))
+  [{:accordion/keys [last-external multiple?] :as state} ext-expanded]
+  (if (= ext-expanded last-external)
     state
     (let [raw (or ext-expanded [])
-          exp-set (set (if (:accordion/multiple? state) raw (take 1 raw)))]
+          exp-set (set (if multiple? raw (take 1 raw)))]
       (assoc state
              :accordion/expanded exp-set
              :accordion/last-external ext-expanded))))
 
 (defn on-key-down
   "Pure vertical roving handler; returns {:state :focus-id :prevent-default?}."
-  [state items key-name]
-  (let [cur (or (:accordion/focused-id state)
-                (roving/first-enabled-id items roving-opts))
+  [{:accordion/keys [focused-id] :as state} items key-name]
+  (let [cur (or focused-id (roving/first-enabled-id items roving-opts))
         target (roving/move items cur key-name roving-opts)]
     (cond
       target
@@ -111,24 +106,19 @@
 
 (defn build-trigger-attrs
   "Builds WAI-ARIA attributes for an accordion trigger <button>."
-  [state item]
-  (let [iid (:item/id item)
-        aid (:accordion/id state)
-        open? (expanded? state iid)
-        dis? (boolean (:item/disabled? item))]
+  [{aid :accordion/id :as state} {iid :item/id dis? :item/disabled?}]
+  (let [open? (expanded? state iid)]
     {:id (trigger-dom-id aid iid)
      :type "button"
-     :disabled dis?
+     :disabled (boolean dis?)
      :aria-expanded open?
      :aria-controls (panel-dom-id aid iid)
      :data-state (if open? "open" "closed")}))
 
 (defn build-panel-attrs
   "Builds WAI-ARIA attributes for an accordion region panel."
-  [state item]
-  (let [iid (:item/id item)
-        aid (:accordion/id state)
-        open? (expanded? state iid)]
+  [{aid :accordion/id :as state} {iid :item/id}]
+  (let [open? (expanded? state iid)]
     (cond-> {:id (panel-dom-id aid iid)
              :role "region"
              :aria-labelledby (trigger-dom-id aid iid)

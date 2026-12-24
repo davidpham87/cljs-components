@@ -8,30 +8,26 @@
   (case t :add "+" :remove "-" " "))
 
 (defn- render-unified-row
-  [slots idx entry show-nums?]
-  (let [t (:diff/type entry)
-        s-attr {:data-state (name t)}]
+  [slots idx {t :diff/type :diff/keys [old-line new-line text]} show-nums?]
+  (let [s-attr {:data-state (name t)}]
     ^{:key idx}
     [:tr (style/slot-attrs slots :row s-attr)
      (when show-nums?
        [:<>
-        [:td (style/slot-attrs slots :line-num s-attr)
-         (some-> (:diff/old-line entry) str)]
-        [:td (style/slot-attrs slots :line-num s-attr)
-         (some-> (:diff/new-line entry) str)]])
+        [:td (style/slot-attrs slots :line-num s-attr) (some-> old-line str)]
+        [:td (style/slot-attrs slots :line-num s-attr) (some-> new-line str)]])
      [:td (style/slot-attrs slots :marker s-attr) (marker-char t)]
-     [:td (style/slot-attrs slots :code s-attr) (:diff/text entry)]]))
+     [:td (style/slot-attrs slots :code s-attr) text]]))
 
 (defn- render-split-cell
-  [slots entry show-nums? side-k]
-  (let [t (or (:diff/type entry) :empty)
-        ln (if (= :left side-k) (:diff/old-line entry) (:diff/new-line entry))
-        s-attr {:data-state (name t)}]
+  [slots {t :diff/type :diff/keys [old-line new-line text] :as entry}
+   show-nums? side-k]
+  (let [ln (if (= :left side-k) old-line new-line)
+        s-attr {:data-state (name (or t :empty))}]
     [:<>
      (when show-nums?
        [:td (style/slot-attrs slots :line-num s-attr) (some-> ln str)])
-     [:td (style/slot-attrs slots :cell s-attr)
-      (when entry (:diff/text entry))]]))
+     [:td (style/slot-attrs slots :cell s-attr) (when entry text)]]))
 
 (defn- render-split-row
   [slots idx {:keys [left right]} show-nums?]
@@ -41,14 +37,12 @@
    (render-split-cell slots right show-nums? :right)])
 
 (defn- render-header
-  [slots title summary]
+  [slots title {:keys [added removed]}]
   [:div (style/slot-attrs slots :header)
    (when title [:span (style/slot-attrs slots :title) title])
    [:div (style/slot-attrs slots :summary)
-    [:span (style/slot-attrs slots :added-badge)
-     (str "+" (:added summary))]
-    [:span (style/slot-attrs slots :removed-badge)
-     (str "-" (:removed summary))]]])
+    [:span (style/slot-attrs slots :added-badge) (str "+" added)]
+    [:span (style/slot-attrs slots :removed-badge) (str "-" removed)]]])
 
 (defn- render-diff-table
   [slots mode entries show-nums? s-attr]
@@ -63,15 +57,15 @@
 
 (defn diff-viewer
   "Renders an accessible unified or side-by-side line diff."
-  [props]
-  (let [mode (if (= :split (:diff/mode props)) :split :unified)
-        entries (diff/compute-diff (:diff/old props) (:diff/new props))
+  [{d-mode :diff/mode d-old :diff/old d-new :diff/new
+    :diff/keys [show-line-numbers? aria-label title] :as props}]
+  (let [mode (if (= :split d-mode) :split :unified)
+        entries (diff/compute-diff d-old d-new)
         summary (diff/summarize-diff entries)
-        show-nums? (not (false? (:diff/show-line-numbers? props)))
+        show-nums? (not (false? show-line-numbers?))
         slots (style/resolve-slots props :diff-viewer {:mode mode})
         s-attr {:data-state (name mode)}
-        aria-lbl (or (:diff/aria-label props) (:diff/title props)
-                     "Diff viewer")]
+        aria-lbl (or aria-label title "Diff viewer")]
     [:section (style/slot-attrs slots :root s-attr {:aria-label aria-lbl})
-     [render-header slots (:diff/title props) summary]
+     [render-header slots title summary]
      [render-diff-table slots mode entries show-nums? s-attr]]))

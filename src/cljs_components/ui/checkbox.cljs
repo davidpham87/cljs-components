@@ -12,87 +12,81 @@
     (set! (.-indeterminate el) (boolean indet?))))
 
 (defn- render-checkbox-feedback
-  [slots id err-first props]
+  [slots id err-first {:checkbox/keys [description helper]}]
   [:<>
-   (when-let [desc (:checkbox/description props)]
+   (when description
      [:div (style/slot-attrs slots :description nil
-                             {:id (cb/description-id id)}) desc])
-   (when-let [help (:checkbox/helper props)]
+                             {:id (cb/description-id id)}) description])
+   (when helper
      [:div (style/slot-attrs slots :helper nil
-                             {:id (cb/helper-id id)}) help])
+                             {:id (cb/helper-id id)}) helper])
    (when err-first
      [:div (style/slot-attrs slots :error nil
                              {:id (cb/error-id id) :role "alert"})
       (str (:error/message err-first))])])
 
 (defn- checkbox-input-attrs
-  [slots st s-attr on-chg input-ref props]
+  [slots {:checkbox/keys [indeterminate?] :as st} s-attr on-chg input-ref props]
   (let [on-ref (fn [el]
                  (reset! input-ref el)
-                 (sync-indeterminate! el (:checkbox/indeterminate? st)))]
+                 (sync-indeterminate! el indeterminate?))]
     (merge (style/slot-attrs slots :input s-attr)
            (cb/build-input-attrs st props)
            {:ref on-ref :on-change on-chg})))
 
 (defn- render-checkbox-body
-  [st on-chg input-ref props]
+  [{:checkbox/keys [id errors indeterminate?] :as st} on-chg input-ref
+   {:checkbox/keys [label] :as props}]
   (let [slots (style/resolve-slots props :checkbox st)
-        id (:checkbox/id st)
         s-attr {:data-state (cb/data-state st)}
-        err-first (first (:checkbox/errors st))
         in-attrs (checkbox-input-attrs slots st s-attr on-chg input-ref props)]
-    (sync-indeterminate! @input-ref (:checkbox/indeterminate? st))
+    (sync-indeterminate! @input-ref indeterminate?)
     [:div (style/slot-attrs slots :root s-attr)
      [:div (style/slot-attrs slots :control s-attr)
       [:input in-attrs]
       [:span (style/slot-attrs slots :indicator s-attr {:aria-hidden "true"})]
-      (when-let [lbl (:checkbox/label props)]
-        [:label (style/slot-attrs slots :label s-attr {:for id}) lbl])]
-     [render-checkbox-feedback slots id err-first props]]))
+      (when label
+        [:label (style/slot-attrs slots :label s-attr {:for id}) label])]
+     [render-checkbox-feedback slots id (first errors) props]]))
 
 (defn- checkbox-reframe
-  [rf-id props]
+  [rf-id {:checkbox/keys [checked? indeterminate? error] :as props}]
   (r/with-let [input-ref (atom nil)
                _ (rf/dispatch-sync [::rf-cb/init rf-id props])]
     (when (or (contains? props :checkbox/checked?)
               (contains? props :checkbox/indeterminate?))
-      (rf/dispatch-sync [::rf-cb/reconcile rf-id
-                         (:checkbox/checked? props)
-                         (:checkbox/indeterminate? props)
-                         props]))
+      (rf/dispatch-sync
+       [::rf-cb/reconcile rf-id checked? indeterminate? props]))
     (let [raw-st (or @(rf/subscribe [::rf-cb/state rf-id])
                      (cb/init-state props))
           st (if (contains? props :checkbox/error)
-               (cb/reconcile-error raw-st (:checkbox/error props))
+               (cb/reconcile-error raw-st error)
                raw-st)
           on-chg #(rf/dispatch-sync [::rf-cb/toggle rf-id props])]
       (render-checkbox-body st on-chg input-ref props))
     (finally (rf/dispatch [::rf-cb/dispose rf-id]))))
 
 (defn- sync-local-checkbox!
-  [st-atom props]
+  [st-atom {:checkbox/keys [checked? indeterminate? error] :as props}]
   (when (or (contains? props :checkbox/checked?)
             (contains? props :checkbox/indeterminate?))
     (let [cur @st-atom
-          nxt (cb/reconcile-external cur
-                                     (:checkbox/checked? props)
-                                     (:checkbox/indeterminate? props))]
+          nxt (cb/reconcile-external cur checked? indeterminate?)]
       (when-not (identical? cur nxt) (reset! st-atom nxt))))
   (when (contains? props :checkbox/error)
     (let [cur @st-atom
-          nxt (cb/reconcile-error cur (:checkbox/error props))]
+          nxt (cb/reconcile-error cur error)]
       (when-not (identical? cur nxt) (reset! st-atom nxt)))))
 
 (defn- checkbox-local
-  [props]
+  [{:checkbox/keys [disabled?] :keys [on-change] :as props}]
   (r/with-let [st-atom (r/atom (cb/init-state props))
                input-ref (atom nil)]
     (sync-local-checkbox! st-atom props)
     (let [on-chg (fn [_]
-                   (let [nxt (swap! st-atom cb/toggle
-                                    (boolean (:checkbox/disabled? props)))]
-                     (when-let [f (:on-change props)]
-                       (f (:checkbox/checked? nxt)))))]
+                   (let [nxt (swap! st-atom cb/toggle (boolean disabled?))]
+                     (when on-change
+                       (on-change (:checkbox/checked? nxt)))))]
       (render-checkbox-body @st-atom on-chg input-ref props))))
 
 (defn checkbox
@@ -103,79 +97,75 @@
     [checkbox-local props]))
 
 (defn- render-group-item
-  [group-id st item on-toggle props]
-  (let [val (:option/value item)
-        lbl (or (:option/label item) (str val))
-        dis? (boolean (or (:checkbox-group/disabled? props)
-                          (:option/disabled? item)))
-        item-id (str group-id "-opt-" (hash val))]
+  [group-id st
+   {opt-val :option/value opt-lbl :option/label
+    opt-dis? :option/disabled? opt-desc :option/description}
+   on-toggle {grp-dis? :checkbox-group/disabled? :keys [skin]}]
+  (let [dis? (boolean (or grp-dis? opt-dis?))
+        item-id (str group-id "-opt-" (hash opt-val))]
     ^{:key item-id}
     [checkbox {:checkbox/id item-id
-               :checkbox/label lbl
-               :checkbox/description (:option/description item)
-               :checkbox/checked? (cb/group-selected? st val)
+               :checkbox/label (or opt-lbl (str opt-val))
+               :checkbox/description opt-desc
+               :checkbox/checked? (cb/group-selected? st opt-val)
                :checkbox/disabled? dis?
-               :skin (:skin props)
-               :on-change #(when-not dis? (on-toggle val))}]))
+               :skin skin
+               :on-change #(when-not dis? (on-toggle opt-val))}]))
 
 (defn- render-group-feedback
-  [slots id err-first props]
+  [slots id err-first {:checkbox-group/keys [helper]}]
   [:<>
-   (when-let [help (:checkbox-group/helper props)]
+   (when helper
      [:div (style/slot-attrs slots :helper nil
-                             {:id (cb/helper-id id)}) help])
+                             {:id (cb/helper-id id)}) helper])
    (when err-first
      [:div (style/slot-attrs slots :error nil
                              {:id (cb/error-id id) :role "alert"})
       (str (:error/message err-first))])])
 
 (defn- render-group-body
-  [st on-toggle props]
+  [{:checkbox-group/keys [id errors valid?] :as st} on-toggle
+   {:checkbox-group/keys [options legend] :as props}]
   (let [slots (style/resolve-slots props :checkbox-group st)
-        id (:checkbox-group/id st)
-        err-first (first (:checkbox-group/errors st))
-        s-attr {:data-state (if (false? (:checkbox-group/valid? st))
-                              "invalid" "idle")}
-        items (or (:checkbox-group/options props) [])]
+        s-attr {:data-state (if (false? valid?) "invalid" "idle")}
+        items (or options [])]
     [:fieldset (merge (style/slot-attrs slots :root s-attr)
                       (cb/build-group-attrs st props))
-     (when-let [legend (:checkbox-group/legend props)]
+     (when legend
        [:legend (style/slot-attrs slots :legend) legend])
      [:div (style/slot-attrs slots :items)
       (doall (map #(render-group-item id st % on-toggle props) items))]
-     [render-group-feedback slots id err-first props]]))
+     [render-group-feedback slots id (first errors) props]]))
 
 (defn- checkbox-group-reframe
-  [rf-id props]
+  [rf-id {:checkbox-group/keys [values error] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-cb/init-group rf-id props])]
     (when (contains? props :checkbox-group/values)
-      (rf/dispatch-sync [::rf-cb/reconcile-group rf-id
-                         (:checkbox-group/values props) props]))
+      (rf/dispatch-sync [::rf-cb/reconcile-group rf-id values props]))
     (let [raw-st (or @(rf/subscribe [::rf-cb/group-state rf-id])
                      (cb/init-group-state props))
           st (if (contains? props :checkbox-group/error)
-               (cb/reconcile-group-error raw-st (:checkbox-group/error props))
+               (cb/reconcile-group-error raw-st error)
                raw-st)
           on-tog #(rf/dispatch-sync [::rf-cb/toggle-group-value rf-id % props])]
       (render-group-body st on-tog props))
     (finally (rf/dispatch [::rf-cb/dispose-group rf-id]))))
 
 (defn- checkbox-group-local
-  [props]
+  [{:checkbox-group/keys [values error] :keys [on-change] :as props}]
   (r/with-let [st-atom (r/atom (cb/init-group-state props))]
     (when (contains? props :checkbox-group/values)
       (let [cur @st-atom
-            nxt (cb/reconcile-group-external
-                 cur (:checkbox-group/values props))]
+            nxt (cb/reconcile-group-external cur values)]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
     (when (contains? props :checkbox-group/error)
       (let [cur @st-atom
-            nxt (cb/reconcile-group-error cur (:checkbox-group/error props))]
+            nxt (cb/reconcile-group-error cur error)]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
     (let [on-tog (fn [v]
                    (let [nxt (swap! st-atom cb/toggle-group-value v)]
-                     (when-let [f (:on-change props)]
-                       (f (:checkbox-group/values nxt)))))]
+                     (when on-change
+                       (on-change (:checkbox-group/values nxt)))))]
       (render-group-body @st-atom on-tog props))))
 
 (defn checkbox-group

@@ -22,17 +22,15 @@
 
 (defn data-state
   "Returns 'checked' or 'unchecked' for data-state."
-  [state]
-  (if (:switch/checked? state) "checked" "unchecked"))
+  [{:switch/keys [checked?]}]
+  (if checked? "checked" "unchecked"))
 
 (defn init-state
   "Constructs initial switch state from props."
-  [props]
-  (let [checked? (boolean (or (:switch/checked? props)
-                              (:switch/default-checked? props)))]
-    {:switch/id (or (:switch/id props) "cc-switch")
-     :switch/checked? checked?
-     :switch/last-external (:switch/checked? props)}))
+  [{:switch/keys [id checked? default-checked?]}]
+  {:switch/id (or id "cc-switch")
+   :switch/checked? (boolean (or checked? default-checked?))
+   :switch/last-external checked?})
 
 (defn toggle
   "Toggles switch state unless disabled."
@@ -50,8 +48,8 @@
 
 (defn reconcile-external
   "Syncs external :switch/checked? updates into state."
-  [state ext-checked?]
-  (if (= ext-checked? (:switch/last-external state))
+  [{:switch/keys [last-external] :as state} ext-checked?]
+  (if (= ext-checked? last-external)
     state
     (assoc state
            :switch/checked? (boolean ext-checked?)
@@ -70,22 +68,20 @@
 
 (defn build-control-attrs
   "Builds WAI-ARIA <button role='switch'> attribute map."
-  [state props]
-  (let [id (:switch/id state)
-        dis? (boolean (:switch/disabled? props))
-        lbl (:switch/label props)
-        desc (:switch/description props)
+  [{:switch/keys [id checked?] :as state}
+   {:switch/keys [disabled? label description aria-label]}]
+  (let [dis? (boolean disabled?)
         base {:id id
               :type "button"
               :role "switch"
-              :aria-checked (if (:switch/checked? state) "true" "false")
+              :aria-checked (if checked? "true" "false")
               :disabled dis?
               :data-state (data-state state)}]
     (cond-> base
-      (present? lbl) (assoc :aria-labelledby (label-id id))
-      (and (not (present? lbl)) (present? (:switch/aria-label props)))
-      (assoc :aria-label (:switch/aria-label props))
-      (present? desc) (assoc :aria-describedby (description-id id))
+      (present? label) (assoc :aria-labelledby (label-id id))
+      (and (not (present? label)) (present? aria-label))
+      (assoc :aria-label aria-label)
+      (present? description) (assoc :aria-describedby (description-id id))
       dis? (assoc :data-disabled "true"))))
 
 (defn valid-state?

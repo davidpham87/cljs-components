@@ -21,34 +21,33 @@
 
 (defn data-state
   "Returns 'disabled', 'invalid', 'edit', or 'view'."
-  [state props]
+  [{:inline-edit/keys [editing? valid?]} {:inline-edit/keys [disabled?]}]
   (cond
-    (:inline-edit/disabled? props) "disabled"
-    (and (:inline-edit/editing? state) (false? (:inline-edit/valid? state)))
-    "invalid"
-    (:inline-edit/editing? state) "edit"
+    disabled? "disabled"
+    (and editing? (false? valid?)) "invalid"
+    editing? "edit"
     :else "view"))
 
 (defn init-state
   "Constructs initial inline-edit state from props."
-  [props]
-  (let [val (:inline-edit/value props)]
-    {:inline-edit/id (or (:inline-edit/id props) "cc-inline-edit")
-     :inline-edit/editing? false
-     :inline-edit/value val
-     :inline-edit/draft (ti/format-value val props)
-     :inline-edit/valid? true
-     :inline-edit/errors []
-     :inline-edit/last-external val}))
+  [{:inline-edit/keys [id value] :as props}]
+  {:inline-edit/id (or id "cc-inline-edit")
+   :inline-edit/editing? false
+   :inline-edit/value value
+   :inline-edit/draft (ti/format-value value props)
+   :inline-edit/valid? true
+   :inline-edit/errors []
+   :inline-edit/last-external value})
 
 (defn start-edit
   "Enters edit mode seeded with formatted current value."
-  [state props]
-  (if (:inline-edit/disabled? props)
+  [{:inline-edit/keys [value] :as state}
+   {:inline-edit/keys [disabled?] :as props}]
+  (if disabled?
     state
     (assoc state
            :inline-edit/editing? true
-           :inline-edit/draft (ti/format-value (:inline-edit/value state) props)
+           :inline-edit/draft (ti/format-value value props)
            :inline-edit/valid? true
            :inline-edit/errors [])))
 
@@ -62,18 +61,17 @@
 
 (defn cancel-edit
   "Cancels edit mode and restores draft from committed value."
-  [state props]
+  [{:inline-edit/keys [value] :as state} props]
   (assoc state
          :inline-edit/editing? false
-         :inline-edit/draft (ti/format-value (:inline-edit/value state) props)
+         :inline-edit/draft (ti/format-value value props)
          :inline-edit/valid? true
          :inline-edit/errors []))
 
 (defn commit-edit
   "Parses and validates draft via text-input; commits only when valid."
-  [state props]
-  (let [draft (:inline-edit/draft state)
-        parsed (ti/parse-raw draft props)
+  [{:inline-edit/keys [draft] :as state} props]
+  (let [parsed (ti/parse-raw draft props)
         {:keys [errors valid?]} (ti/run-validation draft parsed props)]
     (if valid?
       (let [v (:value parsed)]
@@ -88,13 +86,13 @@
 
 (defn reconcile-external
   "Syncs external :inline-edit/value updates when not actively editing."
-  [state ext-val props]
-  (if (= ext-val (:inline-edit/last-external state))
+  [{:inline-edit/keys [last-external editing?] :as state} ext-val props]
+  (if (= ext-val last-external)
     state
     (cond-> (assoc state
                    :inline-edit/value ext-val
                    :inline-edit/last-external ext-val)
-      (not (:inline-edit/editing? state))
+      (not editing?)
       (assoc :inline-edit/draft (ti/format-value ext-val props)))))
 
 (defn on-key-down
@@ -109,25 +107,23 @@
 
 (defn build-trigger-attrs
   "Builds view-mode button attributes."
-  [state props]
+  [state {:inline-edit/keys [disabled? aria-label label] :as props}]
   {:type "button"
-   :disabled (boolean (:inline-edit/disabled? props))
-   :aria-label (or (:inline-edit/aria-label props)
-                   (str "Edit " (or (:inline-edit/label props) "value")))
+   :disabled (boolean disabled?)
+   :aria-label (or aria-label (str "Edit " (or label "value")))
    :data-state (data-state state props)})
 
 (defn build-input-attrs
   "Builds edit-mode input attributes linked to error alert when invalid."
-  [state props]
-  (let [id (:inline-edit/id state)
-        invalid? (false? (:inline-edit/valid? state))]
+  [{:inline-edit/keys [id draft valid?]}
+   {:inline-edit/keys [placeholder aria-label label]}]
+  (let [invalid? (false? valid?)]
     (cond-> {:id id
-             :type (if (= :number (:input/type props)) "text" "text")
-             :value (:inline-edit/draft state)
+             :type "text"
+             :value draft
              :auto-focus true
-             :placeholder (:inline-edit/placeholder props)
-             :aria-label (or (:inline-edit/aria-label props)
-                             (:inline-edit/label props) "Edit value")
+             :placeholder placeholder
+             :aria-label (or aria-label label "Edit value")
              :aria-invalid (if invalid? "true" "false")}
       invalid? (assoc :aria-describedby (error-id id)))))
 

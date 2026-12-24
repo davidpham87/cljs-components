@@ -21,11 +21,10 @@
           :on-key-down on-key}))
 
 (defn- render-option
-  [slots st norm-opts opt on-select on-key props]
-  (let [gid (:radio-group/id st)
-        ok (:option/key opt)
-        sel? (= ok (:radio-group/selected-key st))
-        s-attr {:data-state (if sel? "checked" "unchecked")}
+  [slots {gid :radio-group/id sel-k :radio-group/selected-key :as st} norm-opts
+   {ok :option/key lbl :option/label desc :option/description :as opt}
+   on-select on-key props]
+  (let [s-attr {:data-state (if (= ok sel-k) "checked" "unchecked")}
         in-attrs (option-input-attrs slots st norm-opts opt
                                      s-attr on-select on-key props)]
     ^{:key ok}
@@ -33,61 +32,57 @@
      [:input in-attrs]
      [:span (style/slot-attrs slots :indicator s-attr {:aria-hidden "true"})]
      [:label (style/slot-attrs slots :label s-attr
-                               {:for (rg/option-dom-id gid ok)})
-      (:option/label opt)]
-     (when-let [desc (:option/description opt)]
+                               {:for (rg/option-dom-id gid ok)}) lbl]
+     (when desc
        [:div (style/slot-attrs slots :description nil
                                {:id (rg/option-desc-id gid ok)}) desc])]))
 
 (defn- render-group-feedback
-  [slots gid err-first props]
+  [slots gid err-first {:radio-group/keys [helper]}]
   [:<>
-   (when-let [help (:radio-group/helper props)]
+   (when helper
      [:div (style/slot-attrs slots :helper nil {:id (rg/helper-id gid)})
-      help])
+      helper])
    (when err-first
      [:div (style/slot-attrs slots :error nil
                              {:id (rg/error-id gid) :role "alert"})
       (str (:error/message err-first))])])
 
 (defn- render-group-body
-  [st norm-opts on-select on-key props]
+  [{:radio-group/keys [id errors valid?] :as st} norm-opts on-select on-key
+   {:radio-group/keys [orientation legend] :as props}]
   (let [slots (style/resolve-slots props :radio-group st)
-        gid (:radio-group/id st)
-        err-first (first (:radio-group/errors st))
-        orient (if (= :horizontal (:radio-group/orientation props))
-                 "horizontal" "vertical")
-        s-attr {:data-state (if (false? (:radio-group/valid? st))
-                              "invalid" "idle")
+        orient (if (= :horizontal orientation) "horizontal" "vertical")
+        s-attr {:data-state (if (false? valid?) "invalid" "idle")
                 :data-orientation orient}]
     [:fieldset (merge (style/slot-attrs slots :root s-attr)
                       (rg/build-group-attrs st props))
-     (when-let [legend (:radio-group/legend props)]
+     (when legend
        [:legend (style/slot-attrs slots :legend) legend])
      [:div (style/slot-attrs slots :items s-attr)
       (doall
        (map #(render-option slots st norm-opts % on-select on-key props)
             norm-opts))]
-     [render-group-feedback slots gid err-first props]]))
+     [render-group-feedback slots id (first errors) props]]))
 
 (defn- rf-key-handler
-  [rf-id st norm-opts props ^js e]
-  (let [res (rg/on-key-down st norm-opts (.-key e))]
-    (when (:prevent-default? res)
+  [rf-id {gid :radio-group/id :as st} norm-opts props ^js e]
+  (let [{:keys [prevent-default? focus-key]}
+        (rg/on-key-down st norm-opts (.-key e))]
+    (when prevent-default?
       (.preventDefault e)
       (rf/dispatch-sync [::rf-rg/key-down rf-id (.-key e) norm-opts props])
-      (focus-radio! (:radio-group/id st) (:focus-key res)))))
+      (focus-radio! gid focus-key))))
 
 (defn- radio-group-reframe
-  [rf-id norm-opts props]
+  [rf-id norm-opts {:radio-group/keys [value error] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-rg/init rf-id props])]
     (when (contains? props :radio-group/value)
-      (rf/dispatch-sync [::rf-rg/reconcile rf-id
-                         (:radio-group/value props) norm-opts props]))
+      (rf/dispatch-sync [::rf-rg/reconcile rf-id value norm-opts props]))
     (let [raw-st (or @(rf/subscribe [::rf-rg/state rf-id])
                      (rg/init-state props))
           st (if (contains? props :radio-group/error)
-               (rg/reconcile-error raw-st (:radio-group/error props))
+               (rg/reconcile-error raw-st error)
                raw-st)
           on-sel #(rf/dispatch-sync [::rf-rg/select rf-id % norm-opts props])
           on-key #(rf-key-handler rf-id st norm-opts props %)]
@@ -95,45 +90,44 @@
     (finally (rf/dispatch [::rf-rg/dispose rf-id]))))
 
 (defn- sync-local-rg!
-  [st-atom norm-opts props]
+  [st-atom norm-opts {:radio-group/keys [value error] :as props}]
   (when (contains? props :radio-group/value)
     (let [cur @st-atom
-          nxt (rg/reconcile-external cur norm-opts
-                                     (:radio-group/value props))]
+          nxt (rg/reconcile-external cur norm-opts value)]
       (when-not (identical? cur nxt) (reset! st-atom nxt))))
   (when (contains? props :radio-group/error)
     (let [cur @st-atom
-          nxt (rg/reconcile-error cur (:radio-group/error props))]
+          nxt (rg/reconcile-error cur error)]
       (when-not (identical? cur nxt) (reset! st-atom nxt)))))
 
 (defn- local-key-handler
-  [st-atom norm-opts props ^js e]
-  (let [cur @st-atom
-        res (rg/on-key-down cur norm-opts (.-key e))]
-    (when (:prevent-default? res)
+  [st-atom norm-opts {:keys [on-change]} ^js e]
+  (let [{gid :radio-group/id cur-k :radio-group/selected-key :as cur} @st-atom
+        {:keys [prevent-default? focus-key state]}
+        (rg/on-key-down cur norm-opts (.-key e))]
+    (when prevent-default?
       (.preventDefault e)
-      (reset! st-atom (:state res))
-      (when (and (not= (:radio-group/selected-key cur)
-                       (:radio-group/selected-key (:state res)))
-                 (fn? (:on-change props)))
-        ((:on-change props) (:radio-group/value (:state res))))
-      (focus-radio! (:radio-group/id cur) (:focus-key res)))))
+      (reset! st-atom state)
+      (when (and (not= cur-k (:radio-group/selected-key state))
+                 (fn? on-change))
+        (on-change (:radio-group/value state)))
+      (focus-radio! gid focus-key))))
 
 (defn- radio-group-local
-  [norm-opts props]
+  [norm-opts {:keys [on-change] :as props}]
   (r/with-let [st-atom (r/atom (rg/init-state props))]
     (sync-local-rg! st-atom norm-opts props)
     (let [on-sel (fn [k]
                    (let [nxt (swap! st-atom rg/select-key norm-opts k)]
-                     (when-let [f (:on-change props)]
-                       (f (:radio-group/value nxt)))))
+                     (when on-change
+                       (on-change (:radio-group/value nxt)))))
           on-key #(local-key-handler st-atom norm-opts props %)]
       (render-group-body @st-atom norm-opts on-sel on-key props))))
 
 (defn radio-group
   "Renders an accessible radio group (Controlled or Re-frame via :rf/id)."
-  [props]
-  (let [norm-opts (rg/normalize-options (:radio-group/options props))]
-    (if-let [rf-id (:rf/id props)]
-      [radio-group-reframe rf-id norm-opts props]
+  [{:radio-group/keys [options] :keys [rf/id] :as props}]
+  (let [norm-opts (rg/normalize-options options)]
+    (if id
+      [radio-group-reframe id norm-opts props]
       [radio-group-local norm-opts props])))

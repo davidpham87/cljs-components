@@ -43,15 +43,14 @@
     :else (str "o:" v)))
 
 (defn- normalize-map-option
-  [opt]
-  (let [v (if (contains? opt :option/value)
-            (:option/value opt)
-            (:value opt))
-        lbl (or (:option/label opt)
-                (:label opt)
-                (if (keyword? v) (name v) (str v)))
-        dis? (boolean (or (:option/disabled? opt) (:disabled opt)))
-        desc (or (:option/description opt) (:description opt))]
+  [{:option/keys [label disabled? description]
+    opt-val :option/value
+    plain-val :value plain-label :label plain-dis :disabled
+    plain-desc :description :as opt}]
+  (let [v (if (contains? opt :option/value) opt-val plain-val)
+        lbl (or label plain-label (if (keyword? v) (name v) (str v)))
+        dis? (boolean (or disabled? plain-dis))
+        desc (or description plain-desc)]
     (cond-> {:option/value v
              :option/key (encode-key v)
              :option/label (str lbl)
@@ -105,8 +104,7 @@
 
 (defn- find-by-value
   [norm-opts v]
-  (let [k (encode-key v)]
-    (find-by-key norm-opts k)))
+  (find-by-key norm-opts (encode-key v)))
 
 (defn- resolve-focus-key
   [norm-opts sel-key]
@@ -116,70 +114,67 @@
 
 (defn init-state
   "Constructs initial radio-group state from props."
-  [props]
-  (let [opts (normalize-options (:radio-group/options props))
+  [{:radio-group/keys [id options value default-value error] :as props}]
+  (let [opts (normalize-options options)
         has-val? (contains? props :radio-group/value)
-        init-v (if has-val?
-                 (:radio-group/value props)
-                 (:radio-group/default-value props))
+        init-v (if has-val? value default-value)
         has-init? (or has-val? (contains? props :radio-group/default-value))
         match (when has-init? (find-by-value opts init-v))
         sel-k (:option/key match)
-        errs (error->vec (:radio-group/error props))]
-    {:radio-group/id (or (:radio-group/id props) "cc-radio-group")
-     :radio-group/value (when match (:option/value match))
+        errs (error->vec error)]
+    {:radio-group/id (or id "cc-radio-group")
+     :radio-group/value (:option/value match)
      :radio-group/selected-key sel-k
      :radio-group/focused-key (resolve-focus-key opts sel-k)
-     :radio-group/last-external (when has-val? (:radio-group/value props))
+     :radio-group/last-external (when has-val? value)
      :radio-group/valid? (empty? errs)
      :radio-group/errors errs}))
 
 (defn select-key
   "Selects an enabled option by its encoded :option/key."
   [state norm-opts opt-key]
-  (let [match (find-by-key norm-opts opt-key)]
-    (if (and match (not (:option/disabled? match)))
+  (let [{:option/keys [disabled? value] :as match}
+        (find-by-key norm-opts opt-key)]
+    (if (and match (not disabled?))
       (assoc state
-             :radio-group/value (:option/value match)
+             :radio-group/value value
              :radio-group/selected-key opt-key
              :radio-group/focused-key opt-key)
       state)))
 
 (defn select-value
   "Selects an enabled option by its Clojure value."
-  [state norm-opts val]
-  (select-key state norm-opts (encode-key val)))
+  [state norm-opts opt-val]
+  (select-key state norm-opts (encode-key opt-val)))
 
 (defn reconcile-external
   "Syncs external :radio-group/value changes into state."
-  [state norm-opts ext-val]
-  (if (= ext-val (:radio-group/last-external state))
+  [{:radio-group/keys [last-external] :as state} norm-opts ext-val]
+  (if (= ext-val last-external)
     state
-    (let [match (find-by-value norm-opts ext-val)
-          sel-k (:option/key match)]
+    (let [{sel-k :option/key opt-v :option/value}
+          (find-by-value norm-opts ext-val)]
       (assoc state
-             :radio-group/value (when match (:option/value match))
+             :radio-group/value opt-v
              :radio-group/selected-key sel-k
              :radio-group/focused-key (resolve-focus-key norm-opts sel-k)
              :radio-group/last-external ext-val))))
 
 (defn reconcile-error
   "Updates validity and errors when external :radio-group/error moves."
-  [state err]
+  [{:radio-group/keys [errors valid?] :as state} err]
   (let [errs (error->vec err)
-        valid? (empty? errs)]
-    (if (and (= errs (:radio-group/errors state))
-             (= valid? (:radio-group/valid? state)))
+        v? (empty? errs)]
+    (if (and (= errs errors) (= v? valid?))
       state
       (assoc state
-             :radio-group/valid? valid?
+             :radio-group/valid? v?
              :radio-group/errors errs))))
 
 (defn on-key-down
   "Pure roving keyboard handler; arrows wrap & select, Space selects."
-  [state norm-opts key-name]
-  (let [cur (or (:radio-group/focused-key state)
-                (:radio-group/selected-key state))
+  [{:radio-group/keys [focused-key selected-key] :as state} norm-opts key-name]
+  (let [cur (or focused-key selected-key)
         target (roving/move norm-opts cur key-name roving-opts)]
     (cond
       target
@@ -195,52 +190,45 @@
       {:state state :focus-key nil :prevent-default? false})))
 
 (defn- group-described-by
-  [state props]
-  (let [id (:radio-group/id state)
-        show-err? (and (false? (:radio-group/valid? state))
-                       (seq (:radio-group/errors state)))
-        help (:radio-group/helper props)
+  [{:radio-group/keys [id valid? errors]} {:radio-group/keys [helper]}]
+  (let [show-err? (and (false? valid?) (seq errors))
         ids (cond-> []
-              (and help (not (str/blank? (str help)))) (conj (helper-id id))
+              (and helper (not (str/blank? (str helper)))) (conj (helper-id id))
               show-err? (conj (error-id id)))]
     (when (seq ids) (str/join " " ids))))
 
 (defn build-group-attrs
   "Builds WAI-ARIA <fieldset role='radiogroup'> attribute map."
-  [state props]
+  [{:radio-group/keys [id valid?] :as state}
+   {:radio-group/keys [orientation disabled? required? aria-label] :as props}]
   (let [desc (group-described-by state props)
-        orient (if (= :horizontal (:radio-group/orientation props))
-                 "horizontal" "vertical")
-        base {:id (:radio-group/id state)
+        orient (if (= :horizontal orientation) "horizontal" "vertical")
+        base {:id id
               :role "radiogroup"
-              :disabled (boolean (:radio-group/disabled? props))
+              :disabled (boolean disabled?)
               :aria-orientation orient
-              :aria-invalid (if (false? (:radio-group/valid? state))
-                              "true" "false")}]
+              :aria-invalid (if (false? valid?) "true" "false")}]
     (cond-> base
       desc (assoc :aria-describedby desc)
-      (:radio-group/required? props)
-      (assoc :aria-required "true")
-      (:radio-group/aria-label props)
-      (assoc :aria-label (:radio-group/aria-label props)))))
+      required? (assoc :aria-required "true")
+      aria-label (assoc :aria-label aria-label))))
 
 (defn- radio-disabled?
-  [opt props]
-  (boolean (or (:radio-group/disabled? props) (:option/disabled? opt))))
+  [{opt-dis? :option/disabled?} {grp-dis? :radio-group/disabled?}]
+  (boolean (or grp-dis? opt-dis?)))
 
 (defn build-radio-attrs
   "Builds WAI-ARIA <input type='radio'> attributes with roving tabindex."
-  [state norm-opts opt props]
-  (let [gid (:radio-group/id state)
-        ok (:option/key opt)
-        sel-k (:radio-group/selected-key state)
-        sel? (= ok sel-k)
-        fk (resolve-focus-key
-            norm-opts (or sel-k (:radio-group/focused-key state)))
-        dis? (radio-disabled? opt props)
-        desc (:option/description opt)]
+  [{gid :radio-group/id sel-k :radio-group/selected-key
+    focus-k :radio-group/focused-key}
+   norm-opts
+   {ok :option/key desc :option/description :as opt}
+   {grp-name :radio-group/name :as props}]
+  (let [sel? (= ok sel-k)
+        fk (resolve-focus-key norm-opts (or sel-k focus-k))
+        dis? (radio-disabled? opt props)]
     (cond-> {:id (option-dom-id gid ok) :type "radio"
-             :name (or (:radio-group/name props) gid) :value ok
+             :name (or grp-name gid) :value ok
              :checked sel? :disabled dis?
              :tab-index (if (and (= ok fk) (not dis?)) 0 -1)
              :data-state (if sel? "checked" "unchecked")}

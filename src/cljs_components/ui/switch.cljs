@@ -7,9 +7,9 @@
             [reagent.core :as r]))
 
 (defn- render-switch-body
-  [st on-toggle props]
+  [{id :switch/id :as st} on-toggle
+   {:switch/keys [label description] :as props}]
   (let [slots (style/resolve-slots props :switch st)
-        id (:switch/id st)
         s-attr {:data-state (sw/data-state st)}
         btn-attrs (merge (style/slot-attrs slots :control s-attr)
                          (sw/build-control-attrs st props)
@@ -17,45 +17,41 @@
     [:div (style/slot-attrs slots :root s-attr)
      [:button btn-attrs
       [:span (style/slot-attrs slots :thumb s-attr {:aria-hidden "true"})]]
-     (when-let [lbl (:switch/label props)]
+     (when label
        [:label (style/slot-attrs slots :label s-attr
-                                 {:id (sw/label-id id) :for id})
-        lbl])
-     (when-let [desc (:switch/description props)]
+                                 {:id (sw/label-id id) :for id}) label])
+     (when description
        [:div (style/slot-attrs slots :description nil
-                               {:id (sw/description-id id)})
-        desc])]))
+                               {:id (sw/description-id id)}) description])]))
 
 (defn- switch-reframe
-  [rf-id props]
+  [rf-id {:switch/keys [checked? disabled?] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-sw/init rf-id props])]
     (when (contains? props :switch/checked?)
-      (rf/dispatch-sync [::rf-sw/reconcile rf-id
-                         (:switch/checked? props) props]))
-    (let [st (or @(rf/subscribe [::rf-sw/state rf-id])
-                 (sw/init-state props))
-          on-toggle #(when-not (:switch/disabled? props)
+      (rf/dispatch-sync [::rf-sw/reconcile rf-id checked? props]))
+    (let [st (or @(rf/subscribe [::rf-sw/state rf-id]) (sw/init-state props))
+          on-toggle #(when-not disabled?
                        (rf/dispatch-sync [::rf-sw/toggle rf-id props]))]
       (render-switch-body st on-toggle props))
     (finally (rf/dispatch [::rf-sw/dispose rf-id]))))
 
 (defn- switch-local
-  [props]
+  [{:switch/keys [checked? disabled?] :keys [on-change] :as props}]
   (r/with-let [st-atom (r/atom (sw/init-state props))]
     (when (contains? props :switch/checked?)
       (let [cur @st-atom
-            nxt (sw/reconcile-external cur (:switch/checked? props))]
+            nxt (sw/reconcile-external cur checked?)]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
     (let [on-toggle (fn [_]
-                      (when-not (:switch/disabled? props)
+                      (when-not disabled?
                         (let [nxt (swap! st-atom sw/toggle false)]
-                          (when-let [f (:on-change props)]
-                            (f (:switch/checked? nxt))))))]
+                          (when on-change
+                            (on-change (:switch/checked? nxt))))))]
       (render-switch-body @st-atom on-toggle props))))
 
 (defn switch
   "Renders an accessible switch (Controlled or Re-frame via :rf/id)."
-  [props]
-  (if-let [rf-id (:rf/id props)]
-    [switch-reframe rf-id props]
+  [{:keys [rf/id] :as props}]
+  (if id
+    [switch-reframe id props]
     [switch-local props]))

@@ -71,44 +71,41 @@
 
 (defn init-state
   "Constructs initial single or range slider state from props."
-  [props]
-  (let [lo (double (or (:slider/min props) 0))
-        hi (double (max lo (or (:slider/max props) 100)))
-        step (let [s (or (:slider/step props) 1)] (if (pos? s) (double s) 1.0))
-        ext (if (contains? props :slider/value)
-              (:slider/value props)
-              (:slider/default-value props))
-        mode (if (or (= :range (:slider/mode props)) (sequential? ext))
-               :range :single)
-        val (normalize-value mode ext lo hi step)]
-    {:slider/id (or (:slider/id props) "cc-slider")
+  [{:slider/keys [id step value default-value]
+    s-min :slider/min s-max :slider/max s-mode :slider/mode :as props}]
+  (let [lo (double (or s-min 0))
+        hi (double (max lo (or s-max 100)))
+        s-val (let [s (or step 1)] (if (pos? s) (double s) 1.0))
+        ext (if (contains? props :slider/value) value default-value)
+        mode (if (or (= :range s-mode) (sequential? ext)) :range :single)]
+    {:slider/id (or id "cc-slider")
      :slider/mode mode
      :slider/min (clean-num lo)
      :slider/max (clean-num hi)
-     :slider/step (clean-num step)
-     :slider/value val
+     :slider/step (clean-num s-val)
+     :slider/value (normalize-value mode ext lo hi s-val)
      :slider/active-thumb nil
-     :slider/last-external (:slider/value props)}))
+     :slider/last-external value}))
 
 (defn set-thumb
   "Updates thumb idx (0 for single/low, 1 for high) without crossing peers."
-  [state idx raw-val]
-  (let [{:slider/keys [mode min max step value]} state]
-    (if (= :range mode)
-      (let [[lo hi] value
-            t-idx (if (zero? (long (or idx 0))) 0 1)
-            nxt (if (zero? t-idx)
-                  [(clean-num (snap-step raw-val min hi step)) hi]
-                  [lo (clean-num (snap-step raw-val lo max step))])]
-        (assoc state :slider/value nxt))
-      (assoc state :slider/value
-             (clean-num (snap-step raw-val min max step))))))
+  [{:slider/keys [mode step value] s-min :slider/min s-max :slider/max
+    :as state} idx raw-val]
+  (if (= :range mode)
+    (let [[lo hi] value
+          t-idx (if (zero? (long (or idx 0))) 0 1)
+          nxt (if (zero? t-idx)
+                [(clean-num (snap-step raw-val s-min hi step)) hi]
+                [lo (clean-num (snap-step raw-val lo s-max step))])]
+      (assoc state :slider/value nxt))
+    (assoc state :slider/value
+           (clean-num (snap-step raw-val s-min s-max step)))))
 
 (defn nearest-thumb
   "Returns thumb index (0 or 1) closest to target-val in range mode."
-  [state target-val]
-  (if (= :range (:slider/mode state))
-    (let [[lo hi] (:slider/value state)
+  [{:slider/keys [mode value]} target-val]
+  (if (= :range mode)
+    (let [[lo hi] value
           d0 (Math/abs (- (double target-val) (double lo)))
           d1 (Math/abs (- (double target-val) (double hi)))]
       (if (<= d0 d1) 0 1))
@@ -116,11 +113,11 @@
 
 (defn reconcile-external
   "Syncs external :slider/value updates into state."
-  [state ext-val]
-  (if (= ext-val (:slider/last-external state))
+  [{:slider/keys [last-external mode step] s-min :slider/min s-max :slider/max
+    :as state} ext-val]
+  (if (= ext-val last-external)
     state
-    (let [{:slider/keys [mode min max step]} state
-          nxt (normalize-value mode ext-val min max step)]
+    (let [nxt (normalize-value mode ext-val s-min s-max step)]
       (assoc state :slider/value nxt :slider/last-external ext-val))))
 
 (defn- key-target
@@ -138,13 +135,13 @@
   "Pure keyboard transition for thumb idx returning {:state :prevent-default?}."
   ([state idx key-name]
    (on-key-down state idx key-name nil))
-  ([state idx key-name large-step]
-   (let [{:slider/keys [mode min max step value]} state
-         lstep (double (or large-step (* 10.0 (double step))))
+  ([{:slider/keys [mode step value] s-min :slider/min s-max :slider/max
+     :as state} idx key-name large-step]
+   (let [lstep (double (or large-step (* 10.0 (double step))))
          t-idx (if (= :range mode) (if (zero? (long (or idx 0))) 0 1) 0)
          cur (if (= :range mode) (nth value t-idx) value)
-         lo (if (and (= :range mode) (= 1 t-idx)) (first value) min)
-         hi (if (and (= :range mode) (zero? t-idx)) (second value) max)
+         lo (if (and (= :range mode) (= 1 t-idx)) (first value) s-min)
+         hi (if (and (= :range mode) (zero? t-idx)) (second value) s-max)
          tgt (key-target cur lo hi step lstep key-name)]
      (if (some? tgt)
        {:state (set-thumb state t-idx tgt) :prevent-default? true}
@@ -152,38 +149,36 @@
 
 (defn range-pcts
   "Returns [start-pct width-pct] for active filled track bar."
-  [state]
-  (let [{:slider/keys [mode min max value]} state]
-    (if (= :range mode)
-      (let [p0 (percent (first value) min max)
-            p1 (percent (second value) min max)]
-        [p0 (clojure.core/max 0.0 (- p1 p0))])
-      [0.0 (percent value min max)])))
+  [{:slider/keys [mode value] s-min :slider/min s-max :slider/max}]
+  (if (= :range mode)
+    (let [p0 (percent (first value) s-min s-max)
+          p1 (percent (second value) s-min s-max)]
+      [p0 (max 0.0 (- p1 p0))])
+    [0.0 (percent value s-min s-max)]))
 
 (defn- thumb-label
-  [mode t-idx props]
+  [mode t-idx {:slider/keys [aria-label label]}]
   (if (= :range mode)
-    (str (or (:slider/aria-label props) (:slider/label props) "Range")
+    (str (or aria-label label "Range")
          (if (zero? t-idx) " minimum" " maximum"))
-    (or (:slider/aria-label props) (:slider/label props) "Slider")))
+    (or aria-label label "Slider")))
 
 (defn build-thumb-attrs
   "Builds WAI-ARIA role='slider' attribute map for thumb idx."
-  [state idx props]
-  (let [{:slider/keys [id mode min max value]} state
-        t-idx (if (= :range mode) (if (zero? (long (or idx 0))) 0 1) 0)
+  [{:slider/keys [id mode value] s-min :slider/min s-max :slider/max} idx
+   {:slider/keys [format-value disabled?] :as props}]
+  (let [t-idx (if (= :range mode) (if (zero? (long (or idx 0))) 0 1) 0)
         cur (if (= :range mode) (nth value t-idx) value)
-        vmin (if (and (= :range mode) (= 1 t-idx)) (first value) min)
-        vmax (if (and (= :range mode) (zero? t-idx)) (second value) max)
-        fmt (:slider/format-value props)
-        dis? (boolean (:slider/disabled? props))]
+        vmin (if (and (= :range mode) (= 1 t-idx)) (first value) s-min)
+        vmax (if (and (= :range mode) (zero? t-idx)) (second value) s-max)
+        dis? (boolean disabled?)]
     (cond-> {:id (str id "-thumb-" t-idx) :role "slider"
              :tab-index (if dis? -1 0)
              :aria-valuemin vmin :aria-valuemax vmax :aria-valuenow cur
              :aria-label (thumb-label mode t-idx props)
              :data-thumb (str t-idx)
              :data-state (if dis? "disabled" "idle")}
-      fmt (assoc :aria-valuetext (str (fmt cur)))
+      format-value (assoc :aria-valuetext (str (format-value cur)))
       dis? (assoc :aria-disabled "true" :data-disabled "true"))))
 
 (defn valid-state?

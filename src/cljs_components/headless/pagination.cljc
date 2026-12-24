@@ -57,73 +57,67 @@
 
 (defn init-state
   "Constructs initial pagination state from props."
-  [props]
-  (let [total-items (max 0 (long (or (:pagination/total-items props) 0)))
-        page-size (max 1 (long (or (:pagination/page-size props) 10)))
-        explicit-tp (:pagination/total-pages props)
-        tp (if explicit-tp
-             (max 1 (long explicit-tp))
-             (compute-total-pages total-items page-size))
-        ext-p (:pagination/page props)
-        raw-p (or ext-p (:pagination/default-page props) 1)]
-    {:pagination/id (or (:pagination/id props) "cc-pagination")
+  [{:pagination/keys [id total-items page-size total-pages page default-page]}]
+  (let [ti (max 0 (long (or total-items 0)))
+        sz (max 1 (long (or page-size 10)))
+        tp (if total-pages
+             (max 1 (long total-pages))
+             (compute-total-pages ti sz))
+        raw-p (or page default-page 1)]
+    {:pagination/id (or id "cc-pagination")
      :pagination/page (clamp-page raw-p tp)
-     :pagination/page-size page-size
-     :pagination/total-items total-items
+     :pagination/page-size sz
+     :pagination/total-items ti
      :pagination/total-pages tp
-     :pagination/last-external ext-p}))
+     :pagination/last-external page}))
 
 (defn go-to-page
   "Transitions state to clamped target page."
-  [state page]
-  (assoc state :pagination/page
-         (clamp-page page (:pagination/total-pages state))))
+  [{:pagination/keys [total-pages] :as state} page]
+  (assoc state :pagination/page (clamp-page page total-pages)))
 
 (defn prev-page
   "Moves to previous page clamped at 1."
-  [state]
-  (go-to-page state (dec (:pagination/page state))))
+  [{:pagination/keys [page] :as state}]
+  (go-to-page state (dec page)))
 
 (defn next-page
   "Moves to next page clamped at total-pages."
-  [state]
-  (go-to-page state (inc (:pagination/page state))))
+  [{:pagination/keys [page] :as state}]
+  (go-to-page state (inc page)))
 
 (defn set-page-size
   "Updates page size, recomputes total-pages, and re-clamps current page."
-  [state page-size]
+  [{:pagination/keys [total-items page] :as state} page-size]
   (let [sz (max 1 (long (or page-size 10)))
-        tp (compute-total-pages (:pagination/total-items state) sz)]
+        tp (compute-total-pages total-items sz)]
     (assoc state
            :pagination/page-size sz
            :pagination/total-pages tp
-           :pagination/page (clamp-page (:pagination/page state) tp))))
+           :pagination/page (clamp-page page tp))))
 
 (defn- resolve-totals
-  [state props]
-  (let [sz (max 1 (long (or (:pagination/page-size props)
-                            (:pagination/page-size state))))
-        ti (max 0 (long (or (:pagination/total-items props)
-                            (:pagination/total-items state))))
-        tp (if-let [etp (:pagination/total-pages props)]
-             (max 1 (long etp))
+  [{st-sz :pagination/page-size st-ti :pagination/total-items}
+   {:pagination/keys [page-size total-items total-pages]}]
+  (let [sz (max 1 (long (or page-size st-sz)))
+        ti (max 0 (long (or total-items st-ti)))
+        tp (if total-pages
+             (max 1 (long total-pages))
              (compute-total-pages ti sz))]
     {:size sz :total-items ti :tp tp}))
 
 (defn reconcile-external
   "Syncs external page and optional total-pages/total-items into state."
-  [state props]
+  [{st-tp :pagination/total-pages st-sz :pagination/page-size
+    st-ti :pagination/total-items st-p :pagination/page
+    st-ext :pagination/last-external :as state}
+   {ext-p :pagination/page :as props}]
   (let [{:keys [size total-items tp]} (resolve-totals state props)
-        ext-p (:pagination/page props)
-        chg? (and (contains? props :pagination/page)
-                  (not= ext-p (:pagination/last-external state)))
-        next-p (clamp-page (if chg? ext-p (:pagination/page state)) tp)
-        last-ext (if chg? ext-p (:pagination/last-external state))]
-    (if (and (= tp (:pagination/total-pages state))
-             (= size (:pagination/page-size state))
-             (= total-items (:pagination/total-items state))
-             (= next-p (:pagination/page state))
-             (not chg?))
+        chg? (and (contains? props :pagination/page) (not= ext-p st-ext))
+        next-p (clamp-page (if chg? ext-p st-p) tp)
+        last-ext (if chg? ext-p st-ext)]
+    (if (and (= tp st-tp) (= size st-sz) (= total-items st-ti)
+             (= next-p st-p) (not chg?))
       state
       (assoc state
              :pagination/page next-p :pagination/page-size size
@@ -132,49 +126,43 @@
 
 (defn page-range-summary
   "Returns human-readable summary string, e.g. 'Showing 1-10 of 42'."
-  [state]
-  (let [total (:pagination/total-items state)
-        page (:pagination/page state)
-        sz (:pagination/page-size state)]
-    (if (zero? total)
-      "0 items"
-      (let [start (inc (* (dec page) sz))
-            end (min total (* page sz))]
-        (str "Showing " start "-" end " of " total)))))
+  [{:pagination/keys [total-items page page-size]}]
+  (if (zero? total-items)
+    "0 items"
+    (let [start (inc (* (dec page) page-size))
+          end (min total-items (* page page-size))]
+      (str "Showing " start "-" end " of " total-items))))
 
 (defn build-nav-attrs
   "Builds accessible <nav> attribute map."
-  [props]
-  {:aria-label (or (:pagination/aria-label props) "Pagination")})
+  [{:pagination/keys [aria-label]}]
+  {:aria-label (or aria-label "Pagination")})
 
 (defn build-prev-attrs
   "Builds attributes for Previous page button."
-  [state props]
-  (let [dis? (boolean (or (:pagination/disabled? props)
-                          (<= (:pagination/page state) 1)))]
+  [{:pagination/keys [page]} {:pagination/keys [disabled? prev-label]}]
+  (let [dis? (boolean (or disabled? (<= page 1)))]
     {:type "button"
      :disabled dis?
-     :aria-label (or (:pagination/prev-label props) "Previous page")
+     :aria-label (or prev-label "Previous page")
      :data-state (if dis? "disabled" "idle")}))
 
 (defn build-next-attrs
   "Builds attributes for Next page button."
-  [state props]
-  (let [dis? (boolean (or (:pagination/disabled? props)
-                          (>= (:pagination/page state)
-                              (:pagination/total-pages state))))]
+  [{:pagination/keys [page total-pages]}
+   {:pagination/keys [disabled? next-label]}]
+  (let [dis? (boolean (or disabled? (>= page total-pages)))]
     {:type "button"
      :disabled dis?
-     :aria-label (or (:pagination/next-label props) "Next page")
+     :aria-label (or next-label "Next page")
      :data-state (if dis? "disabled" "idle")}))
 
 (defn build-page-attrs
   "Builds attributes for a numbered page button."
-  [state n props]
-  (let [active? (= n (:pagination/page state))
-        dis? (boolean (:pagination/disabled? props))]
+  [{:pagination/keys [page]} n {:pagination/keys [disabled?]}]
+  (let [active? (= n page)]
     (cond-> {:type "button"
-             :disabled dis?
+             :disabled (boolean disabled?)
              :aria-label (str "Page " n)
              :data-state (if active? "active" "inactive")}
       active? (assoc :aria-current "page"))))

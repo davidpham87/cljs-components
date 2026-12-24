@@ -72,13 +72,12 @@
 
 (defn matches-accept?
   "Returns true when file matches any accept token (or accept is empty)."
-  [accept file]
+  [accept {fname :file/name ftype :file/type}]
   (let [tokens (parse-accept accept)]
     (if (empty? tokens)
       true
       (boolean
-       (some #(token-matches-file? % (:file/name file) (:file/type file))
-             tokens)))))
+       (some #(token-matches-file? % fname ftype) tokens)))))
 
 (defn format-bytes
   "Formats byte count into human-readable string (B, KB, MB)."
@@ -93,9 +92,8 @@
 
 (defn validate-file
   "Validates a single file map against :accept and :max-size constraints."
-  [file {:keys [accept max-size]}]
-  (let [fname (:file/name file)
-        fsize (long (or (:file/size file) 0))]
+  [{fname :file/name fsize-raw :file/size :as file} {:keys [accept max-size]}]
+  (let [fsize (long (or fsize-raw 0))]
     (cond-> []
       (not (matches-accept? accept file))
       (conj {:error/code :invalid-type
@@ -108,18 +106,17 @@
 
 (defn init-state
   "Constructs initial file-upload state from props."
-  [props]
-  (let [files (vec (or (:file-upload/files props) []))]
-    {:file-upload/id (or (:file-upload/id props) "cc-file-upload")
-     :file-upload/files files
-     :file-upload/errors []
-     :file-upload/drag-depth 0
-     :file-upload/dragging? false
-     :file-upload/valid? true
-     :file-upload/last-external (:file-upload/files props)}))
+  [{:file-upload/keys [id files]}]
+  {:file-upload/id (or id "cc-file-upload")
+   :file-upload/files (vec (or files []))
+   :file-upload/errors []
+   :file-upload/drag-depth 0
+   :file-upload/dragging? false
+   :file-upload/valid? true
+   :file-upload/last-external files})
 
 (defn- add-one-file
-  [{:keys [files errors]} file opts max-files]
+  [{:keys [files errors]} {fname :file/name :as file} opts max-files]
   (let [file-errs (validate-file file opts)]
     (cond
       (seq file-errs)
@@ -128,7 +125,7 @@
       {:files files
        :errors (conj errors
                      {:error/code :max-files
-                      :error/file (:file/name file)
+                      :error/file fname
                       :error/message (str "Maximum " max-files
                                           " files allowed")})}
       :else
@@ -136,20 +133,19 @@
 
 (defn add-files
   "Validates and adds incoming files, respecting multiple? and max-files."
-  [state incoming props]
-  (let [mult? (boolean (:file-upload/multiple? props))
-        opts {:accept (:file-upload/accept props)
-              :max-size (:file-upload/max-size props)}
-        max-f (if mult? (:file-upload/max-files props) 1)
-        base-files (if mult? (:file-upload/files state) [])
-        res (reduce #(add-one-file %1 %2 opts max-f)
-                    {:files base-files :errors []}
-                    (or incoming []))
-        errs (:errors res)]
+  [{st-files :file-upload/files :as state} incoming
+   {:file-upload/keys [multiple? accept max-size max-files]}]
+  (let [mult? (boolean multiple?)
+        opts {:accept accept :max-size max-size}
+        max-f (if mult? max-files 1)
+        base-files (if mult? st-files [])
+        {:keys [files errors]} (reduce #(add-one-file %1 %2 opts max-f)
+                                       {:files base-files :errors []}
+                                       (or incoming []))]
     (assoc state
-           :file-upload/files (:files res)
-           :file-upload/errors errs
-           :file-upload/valid? (empty? errs))))
+           :file-upload/files files
+           :file-upload/errors errors
+           :file-upload/valid? (empty? errors))))
 
 (defn remove-file
   "Removes a file by :file/id from state."
@@ -164,14 +160,14 @@
 
 (defn drag-enter
   "Increments drag-over depth counter for nested drag stability."
-  [state]
-  (let [d (inc (:file-upload/drag-depth state))]
-    (assoc state :file-upload/drag-depth d :file-upload/dragging? true)))
+  [{:file-upload/keys [drag-depth] :as state}]
+  (assoc state :file-upload/drag-depth (inc drag-depth)
+         :file-upload/dragging? true))
 
 (defn drag-leave
   "Decrements drag-over depth counter clamped at >= 0."
-  [state]
-  (let [d (max 0 (dec (:file-upload/drag-depth state)))]
+  [{:file-upload/keys [drag-depth] :as state}]
+  (let [d (max 0 (dec drag-depth))]
     (assoc state
            :file-upload/drag-depth d
            :file-upload/dragging? (pos? d))))
@@ -183,8 +179,8 @@
 
 (defn reconcile-external
   "Syncs external :file-upload/files when changed."
-  [state ext-files]
-  (if (= ext-files (:file-upload/last-external state))
+  [{:file-upload/keys [last-external] :as state} ext-files]
+  (if (= ext-files last-external)
     state
     (assoc state
            :file-upload/files (vec (or ext-files []))
@@ -192,20 +188,17 @@
 
 (defn data-state
   "Returns 'disabled', 'dragging', 'invalid', or 'idle'."
-  [state props]
+  [{:file-upload/keys [dragging? valid?]} {:file-upload/keys [disabled?]}]
   (cond
-    (:file-upload/disabled? props) "disabled"
-    (:file-upload/dragging? state) "dragging"
-    (false? (:file-upload/valid? state)) "invalid"
+    disabled? "disabled"
+    dragging? "dragging"
+    (false? valid?) "invalid"
     :else "idle"))
 
 (defn described-by
   "Joins hint id and (when invalid) error id."
-  [state props]
-  (let [id (:file-upload/id state)
-        hint (:file-upload/hint props)
-        show-err? (and (false? (:file-upload/valid? state))
-                       (seq (:file-upload/errors state)))
+  [{:file-upload/keys [id valid? errors]} {:file-upload/keys [hint]}]
+  (let [show-err? (and (false? valid?) (seq errors))
         ids (cond-> []
               (and hint (not (str/blank? (str hint)))) (conj (hint-id id))
               show-err? (conj (error-id id)))]
@@ -213,34 +206,33 @@
 
 (defn build-input-attrs
   "Builds hidden <input type='file'> attribute map."
-  [state props]
-  (let [acc (accept-string (:file-upload/accept props))]
-    (cond-> {:id (input-id (:file-upload/id state))
+  [{:file-upload/keys [id]} {:file-upload/keys [accept multiple? disabled?]}]
+  (let [acc (accept-string accept)]
+    (cond-> {:id (input-id id)
              :type "file"
-             :multiple (boolean (:file-upload/multiple? props))
-             :disabled (boolean (:file-upload/disabled? props))
+             :multiple (boolean multiple?)
+             :disabled (boolean disabled?)
              :tab-index -1
              :aria-hidden "true"}
       acc (assoc :accept acc))))
 
 (defn build-trigger-attrs
   "Builds accessible trigger button attributes for opening file picker."
-  [state props]
-  (let [desc (described-by state props)
-        dis? (boolean (:file-upload/disabled? props))]
+  [{:file-upload/keys [valid?] :as state}
+   {:file-upload/keys [disabled?] :as props}]
+  (let [desc (described-by state props)]
     (cond-> {:type "button"
-             :disabled dis?
-             :aria-invalid (if (false? (:file-upload/valid? state))
-                             "true" "false")
+             :disabled (boolean disabled?)
+             :aria-invalid (if (false? valid?) "true" "false")
              :data-state (data-state state props)}
       desc (assoc :aria-describedby desc))))
 
 (defn build-remove-attrs
   "Builds accessible remove button attributes for a file entry."
-  [file props]
+  [{fname :file/name} {:file-upload/keys [disabled?]}]
   {:type "button"
-   :disabled (boolean (:file-upload/disabled? props))
-   :aria-label (str "Remove " (:file/name file))})
+   :disabled (boolean disabled?)
+   :aria-label (str "Remove " fname)})
 
 (defn valid-state?
   "Validates a state map against FileUploadState."

@@ -30,16 +30,16 @@
 
 (defn init-state
   "Constructs initial tag-input state from props."
-  [props]
-  (let [raw (or (:tag-input/tags props) (:tag-input/default-tags props) [])
-        tags (->> raw (map normalize-tag) (remove str/blank?) vec)]
-    {:tag-input/id (or (:tag-input/id props) "cc-tag-input")
-     :tag-input/tags tags
+  [{:tag-input/keys [id tags default-tags]}]
+  (let [raw (or tags default-tags [])
+        norm (->> raw (map normalize-tag) (remove str/blank?) vec)]
+    {:tag-input/id (or id "cc-tag-input")
+     :tag-input/tags norm
      :tag-input/draft ""
      :tag-input/valid? true
      :tag-input/errors []
      :tag-input/announcement ""
-     :tag-input/last-external (:tag-input/tags props)}))
+     :tag-input/last-external tags}))
 
 (defn set-draft
   "Updates input draft string and clears prior transient errors."
@@ -50,32 +50,29 @@
          :tag-input/valid? true))
 
 (defn- tag-error
-  [state tag props]
-  (let [tags (:tag-input/tags state)
-        allow-dup? (boolean (:tag-input/allow-duplicates? props))
-        max-t (:tag-input/max-tags props)
-        vfn (:tag-input/validate props)
-        lc-set (set (map str/lower-case tags))]
+  [{:tag-input/keys [tags]} tag
+   {:tag-input/keys [allow-duplicates? max-tags validate]}]
+  (let [lc-set (set (map str/lower-case tags))]
     (cond
       (str/blank? tag) {:error/code :blank :error/message "Tag is empty"}
-      (and (not allow-dup?) (contains? lc-set (str/lower-case tag)))
+      (and (not allow-duplicates?) (contains? lc-set (str/lower-case tag)))
       {:error/code :duplicate :error/message (str "Duplicate tag: " tag)}
-      (and max-t (>= (count tags) (long max-t)))
+      (and max-tags (>= (count tags) (long max-tags)))
       {:error/code :max-tags
-       :error/message (str "Maximum " max-t " tags allowed")}
-      (fn? vfn) (when-let [msg (vfn tag tags)]
-                  {:error/code :invalid :error/message (str msg)})
+       :error/message (str "Maximum " max-tags " tags allowed")}
+      (fn? validate) (when-let [msg (validate tag tags)]
+                       {:error/code :invalid :error/message (str msg)})
       :else nil)))
 
 (defn add-tag
   "Validates and appends raw tag string; clears draft on success."
   [state raw props]
   (let [tag (normalize-tag raw)]
-    (if-let [err (tag-error state tag props)]
+    (if-let [{msg :error/message :as err} (tag-error state tag props)]
       (assoc state
              :tag-input/valid? false
              :tag-input/errors [err]
-             :tag-input/announcement (:error/message err))
+             :tag-input/announcement msg)
       (-> state
           (update :tag-input/tags conj tag)
           (assoc :tag-input/draft ""
@@ -85,41 +82,39 @@
 
 (defn remove-tag
   "Removes tag at index idx and announces removal."
-  [state idx]
-  (let [tags (:tag-input/tags state)]
-    (if (and (int? idx) (<= 0 idx) (< idx (count tags)))
-      (let [removed (nth tags idx)
-            nxt (into (subvec tags 0 idx) (subvec tags (inc idx)))]
-        (assoc state
-               :tag-input/tags nxt
-               :tag-input/valid? true
-               :tag-input/errors []
-               :tag-input/announcement (str "Removed tag " removed)))
-      state)))
+  [{:tag-input/keys [tags] :as state} idx]
+  (if (and (int? idx) (<= 0 idx) (< idx (count tags)))
+    (let [removed (nth tags idx)
+          nxt (into (subvec tags 0 idx) (subvec tags (inc idx)))]
+      (assoc state
+             :tag-input/tags nxt
+             :tag-input/valid? true
+             :tag-input/errors []
+             :tag-input/announcement (str "Removed tag " removed)))
+    state))
 
 (defn remove-last-tag
   "Removes the last tag when present."
-  [state]
-  (let [n (count (:tag-input/tags state))]
+  [{:tag-input/keys [tags] :as state}]
+  (let [n (count tags)]
     (if (pos? n) (remove-tag state (dec n)) state)))
 
 (defn filtered-suggestions
   "Returns un-added suggestions matching the current draft substring."
-  [state suggestions]
-  (let [q (str/lower-case (str/trim (or (:tag-input/draft state) "")))
-        existing (set (map str/lower-case (:tag-input/tags state)))]
+  [{:tag-input/keys [draft tags]} suggestions]
+  (let [q (str/lower-case (str/trim (or draft "")))
+        existing (set (map str/lower-case tags))]
     (->> (or suggestions [])
          (map normalize-tag)
          (remove str/blank?)
          (remove #(contains? existing (str/lower-case %)))
-         (filter #(or (str/blank? q)
-                      (str/includes? (str/lower-case %) q)))
+         (filter #(or (str/blank? q) (str/includes? (str/lower-case %) q)))
          vec)))
 
 (defn reconcile-external
   "Syncs external :tag-input/tags vector when changed."
-  [state ext-tags]
-  (if (= ext-tags (:tag-input/last-external state))
+  [{:tag-input/keys [last-external] :as state} ext-tags]
+  (if (= ext-tags last-external)
     state
     (let [tags (->> (or ext-tags [])
                     (map normalize-tag)
@@ -131,38 +126,37 @@
 
 (defn on-key-down
   "Pure keyboard handler: Enter/comma add, Backspace removes last on empty."
-  [state key-name props]
-  (let [draft (:tag-input/draft state)]
-    (cond
-      (or (= "Enter" key-name) (= "," key-name))
-      (if (str/blank? draft)
-        {:state state :prevent-default? false :changed? false}
-        (let [nxt (add-tag state draft props)]
-          {:state nxt :prevent-default? true
-           :changed? (not= (:tag-input/tags state) (:tag-input/tags nxt))}))
-      (and (= "Backspace" key-name) (str/blank? draft))
-      (let [nxt (remove-last-tag state)]
-        {:state nxt :prevent-default? false
-         :changed? (not= (:tag-input/tags state) (:tag-input/tags nxt))})
-      :else {:state state :prevent-default? false :changed? false})))
+  [{:tag-input/keys [draft tags] :as state} key-name props]
+  (cond
+    (or (= "Enter" key-name) (= "," key-name))
+    (if (str/blank? draft)
+      {:state state :prevent-default? false :changed? false}
+      (let [nxt (add-tag state draft props)]
+        {:state nxt :prevent-default? true
+         :changed? (not= tags (:tag-input/tags nxt))}))
+    (and (= "Backspace" key-name) (str/blank? draft))
+    (let [nxt (remove-last-tag state)]
+      {:state nxt :prevent-default? false
+       :changed? (not= tags (:tag-input/tags nxt))})
+    :else {:state state :prevent-default? false :changed? false}))
 
 (defn build-remove-attrs
   "Builds accessible remove button attributes for a chip."
-  [tag props]
+  [tag {:tag-input/keys [disabled?]}]
   {:type "button"
-   :disabled (boolean (:tag-input/disabled? props))
+   :disabled (boolean disabled?)
    :aria-label (str "Remove " tag)})
 
 (defn build-input-attrs
   "Builds accessible text input attributes linked to error region."
-  [state props]
-  (let [id (:tag-input/id state)
-        invalid? (false? (:tag-input/valid? state))]
+  [{:tag-input/keys [id draft valid?]}
+   {:tag-input/keys [placeholder disabled?]}]
+  (let [invalid? (false? valid?)]
     (cond-> {:id id
              :type "text"
-             :value (:tag-input/draft state)
-             :placeholder (or (:tag-input/placeholder props) "Add tag…")
-             :disabled (boolean (:tag-input/disabled? props))
+             :value draft
+             :placeholder (or placeholder "Add tag…")
+             :disabled (boolean disabled?)
              :aria-invalid (if invalid? "true" "false")}
       invalid? (assoc :aria-describedby (error-id id)))))
 

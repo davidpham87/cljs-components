@@ -15,13 +15,13 @@
       (reset! listener-atom {:prev-el el :prev-fn on-scroll}))))
 
 (defn- render-rows
-  [slots items win rh render-row key-fn]
+  [slots items {:keys [start-idx end-idx]} rh render-row key-fn]
   (let [total (count items)
-        slice (subvec items (:start-idx win) (:end-idx win))]
+        slice (subvec items start-idx end-idx)]
     (doall
      (map-indexed
       (fn [offset item]
-        (let [idx (+ (:start-idx win) offset)
+        (let [idx (+ start-idx offset)
               rk (if key-fn (key-fn item idx) idx)]
           ^{:key (str rk)}
           [:div (merge (style/slot-attrs slots :row)
@@ -30,22 +30,24 @@
       slice))))
 
 (defn- render-viewport-list
-  [slots items win rh s-attr props]
-  (let [render-row (or (:virtual-list/render-row props) (fn [x _] (str x)))]
+  [slots items {:keys [top-pad bottom-pad] :as win} rh s-attr
+   {:virtual-list/keys [render-row key-fn] :as props}]
+  (let [row-fn (or render-row (fn [x _] (str x)))]
     [:div (merge (style/slot-attrs slots :inner s-attr)
                  (vl/build-list-attrs props))
      [:div (style/slot-attrs slots :spacer-top nil
-                             {:style {:height (str (:top-pad win) "px")}})]
-     (render-rows slots items win rh render-row (:virtual-list/key-fn props))
+                             {:style {:height (str top-pad "px")}})]
+     (render-rows slots items win rh row-fn key-fn)
      [:div (style/slot-attrs slots :spacer-bottom nil
-                             {:style {:height
-                                      (str (:bottom-pad win) "px")}})]]))
+                             {:style {:height (str bottom-pad "px")}})]]))
 
 (defn- render-body
-  [items win scroll-atom viewport-ref listener-atom props]
+  [items win scroll-atom viewport-ref listener-atom
+   {:virtual-list/keys [height row-height] vl-empty :virtual-list/empty
+    :as props}]
   (let [slots (style/resolve-slots props :virtual-list win)
-        vh (max 1 (long (or (:virtual-list/height props) 360)))
-        rh (max 1 (long (or (:virtual-list/row-height props) 36)))
+        vh (max 1 (long (or height 360)))
+        rh (max 1 (long (or row-height 36)))
         s-attr {:data-state (if (empty? items) "empty" "ready")}
         ref-fn (fn [el]
                  (when-not (identical? el @viewport-ref)
@@ -56,22 +58,21 @@
                              :style {:height (str vh "px")
                                      :overflowY "auto"}})
      (if (empty? items)
-       [:div (style/slot-attrs slots :empty s-attr)
-        (or (:virtual-list/empty props) "No items")]
+       [:div (style/slot-attrs slots :empty s-attr) (or vl-empty "No items")]
        [render-viewport-list slots items win rh s-attr props])]))
 
 (defn virtual-list
   "Renders a windowed virtual list supporting 100k+ fixed-height rows."
-  [props]
+  [{:virtual-list/keys [items row-height height overscan] :as props}]
   (r/with-let [scroll-atom (r/atom 0)
                viewport-ref (atom nil)
                listener-atom (atom nil)]
-    (let [items (vec (or (:virtual-list/items props) []))
+    (let [item-vec (vec (or items []))
           win (vl/compute-window
-               {:total-count (count items)
-                :row-height (:virtual-list/row-height props)
-                :viewport-height (:virtual-list/height props)
+               {:total-count (count item-vec)
+                :row-height row-height
+                :viewport-height height
                 :scroll-top @scroll-atom
-                :overscan (:virtual-list/overscan props)})]
-      (render-body items win scroll-atom viewport-ref listener-atom props))
+                :overscan overscan})]
+      (render-body item-vec win scroll-atom viewport-ref listener-atom props))
     (finally (attach-passive-scroll! nil scroll-atom listener-atom))))

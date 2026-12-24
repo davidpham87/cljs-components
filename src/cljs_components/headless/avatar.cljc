@@ -26,14 +26,11 @@
 
 (defn normalize-props
   "Normalizes avatar size, shape, status, and fallback initials."
-  [props]
-  (let [sz (if (#{:xs :sm :md :lg} (:avatar/size props))
-             (:avatar/size props) :md)
-        sh (if (= :square (:avatar/shape props)) :square :circle)
-        st (when (#{:online :offline :busy :away} (:avatar/status props))
-             (:avatar/status props))
-        fb (or (:avatar/fallback props)
-               (initials (or (:avatar/name props) (:avatar/alt props))))]
+  [{:avatar/keys [size shape status fallback alt] av-name :avatar/name}]
+  (let [sz (if (#{:xs :sm :md :lg} size) size :md)
+        sh (if (= :square shape) :square :circle)
+        st (when (#{:online :offline :busy :away} status) status)
+        fb (or fallback (initials (or av-name alt)))]
     {:avatar/size sz
      :avatar/shape sh
      :avatar/status st
@@ -41,12 +38,11 @@
 
 (defn build-root-attrs
   "Builds container attributes carrying data-size, data-shape, data-state."
-  [meta-map img-ok?]
-  (cond-> {:data-size (name (:avatar/size meta-map))
-           :data-shape (name (:avatar/shape meta-map))
+  [{:avatar/keys [size shape status]} img-ok?]
+  (cond-> {:data-size (name size)
+           :data-shape (name shape)
            :data-state (if img-ok? "image" "fallback")}
-    (:avatar/status meta-map)
-    (assoc :data-status (name (:avatar/status meta-map)))))
+    status (assoc :data-status (name status))))
 
 (defn build-status-attrs
   "Builds accessible status indicator attributes."
