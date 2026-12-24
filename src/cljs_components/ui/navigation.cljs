@@ -183,7 +183,7 @@
 
 (defn top-bar
   "Renders a responsive top bar with inline nav and modal <dialog> drawer."
-  [props]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props}]
+  (if rf-id
     [top-bar-reframe rf-id props]
     [top-bar-local props]))

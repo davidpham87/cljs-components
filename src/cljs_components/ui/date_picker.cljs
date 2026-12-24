@@ -162,7 +162,7 @@
 
 (defn date-picker
   "Renders an accessible Gregorian date picker (single or range)."
-  [props]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props}]
+  (if rf-id
     [date-picker-reframe rf-id props]
     [date-picker-local props]))
