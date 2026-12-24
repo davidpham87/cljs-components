@@ -85,15 +85,13 @@
        (sort-arrow a-sort)]]]))
 
 (defn- header-cell
-  [col sort-state on-sort t-slots]
-  (let [ck (:col/key col)
-        lbl (:col/label col)]
-    (if (:col/sortable? col)
-      ^{:key (str ck)}
-      [sortable-header {:col/key ck :col/label lbl :sort-state sort-state
-                        :on-sort on-sort :resolved-slots t-slots}]
-      ^{:key (str ck)}
-      [:th (style/slot-attrs t-slots :th nil {:scope "col"}) lbl])))
+  [{:col/keys [label sortable?] ck :col/key} sort-state on-sort t-slots]
+  (if sortable?
+    ^{:key (str ck)}
+    [sortable-header {:col/key ck :col/label label :sort-state sort-state
+                      :on-sort on-sort :resolved-slots t-slots}]
+    ^{:key (str ck)}
+    [:th (style/slot-attrs t-slots :th nil {:scope "col"}) label]))
 
 (defn- row-attrs
   [t-slots row on-row-click]

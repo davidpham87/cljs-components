@@ -8,16 +8,14 @@
 (defn badge
   "Renders a tonal chip supporting :tone, :size (:xs/:sm/:md), and :variant."
   [props & children]
-  (let [p (or props {})
-        tone (or (:tone p) :default)
-        size (or (:size p) :sm)
-        variant (or (:variant p) :soft)
-        slots (style/resolve-slots p :badge {:tone tone
-                                             :size size
-                                             :variant variant})
+  (let [{:keys [tone size variant] :as p} (or props {})
+        t (or tone :default)
+        sz (or size :sm)
+        v (or variant :soft)
+        slots (style/resolve-slots p :badge {:tone t :size sz :variant v})
         clean (apply dissoc p badge-keys)
         s-attrs {:data-state "idle"
-                 :data-tone (name tone)
-                 :data-size (name size)
-                 :data-variant (name variant)}]
+                 :data-tone (name t)
+                 :data-size (name sz)
+                 :data-variant (name v)}]
     (into [:span (style/slot-attrs slots :root s-attrs clean)] children)))

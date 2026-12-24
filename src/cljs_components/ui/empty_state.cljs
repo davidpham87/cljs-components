@@ -9,16 +9,12 @@
 (defn empty-state
   "Renders an empty-state callout with optional icon, copy, and actions."
   [props]
-  (let [p (or props {})
+  (let [{:empty/keys [role icon title description actions] :as p} (or props {})
         slots (style/resolve-slots p :empty-state {})
-        base (cond-> (apply dissoc p empty-keys)
-               (:empty/role p) (assoc :role (:empty/role p)))]
+        base (cond-> (apply dissoc p empty-keys) role (assoc :role role))]
     [:section (style/slot-attrs slots :root {:data-state "idle"} base)
-     (when-let [icon (:empty/icon p)]
+     (when icon
        [:div (style/slot-attrs slots :icon {:aria-hidden "true"}) icon])
-     (when-let [title (:empty/title p)]
-       [:h3 (style/slot-attrs slots :title) title])
-     (when-let [desc (:empty/description p)]
-       [:p (style/slot-attrs slots :description) desc])
-     (when-let [actions (:empty/actions p)]
-       [:div (style/slot-attrs slots :actions) actions])]))
+     (when title [:h3 (style/slot-attrs slots :title) title])
+     (when description [:p (style/slot-attrs slots :description) description])
+     (when actions [:div (style/slot-attrs slots :actions) actions])]))

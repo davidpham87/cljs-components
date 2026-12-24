@@ -45,11 +45,10 @@
 (defn code-pre
   "Renders an accessible scrollable <pre> region with colored tokens."
   [props]
-  (let [p (or props {})
-        fmt (or (:code/format p) :edn)
-        text (or (:code/text p) (:content p) "")
-        lbl (or (:aria-label p) "Code block")
+  (let [{fmt :code/format text :code/text tokenizer :code/tokenizer
+         :keys [content aria-label] :as p} (or props {})
         slots (style/resolve-slots p :code-view {})
-        pre-attrs {:tab-index 0 :role "region" :aria-label lbl}]
+        pre-attrs {:tab-index 0 :role "region"
+                   :aria-label (or aria-label "Code block")}]
     [:pre (style/slot-attrs slots :root {:data-state "idle"} pre-attrs)
-     (highlighted-code fmt text (:code/tokenizer p) slots)]))
+     (highlighted-code (or fmt :edn) (or text content "") tokenizer slots)]))

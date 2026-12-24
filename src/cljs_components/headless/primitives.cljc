@@ -90,12 +90,12 @@
 
 (defn alert-attrs
   "Builds ARIA live role and data-tone attributes for an alert/callout."
-  [props]
-  (let [tone (or (:alert/tone props) :info)
-        role (if (#{:danger :warning} tone) "alert" "status")]
+  [{:alert/keys [tone id]}]
+  (let [t (or tone :info)
+        role (if (#{:danger :warning} t) "alert" "status")]
     (cond-> {:role role
-             :data-tone (name tone)}
-      (:alert/id props) (assoc :id (:alert/id props)))))
+             :data-tone (name t)}
+      id (assoc :id id))))
 
 (defn- clamped-progress
   [raw-val safe-max]
@@ -110,11 +110,9 @@
 
 (defn progress-metrics
   "Clamps progress value to [0, max]; nil value yields indeterminate metrics."
-  [props]
-  (let [raw-val (if (contains? props :progress/value)
-                  (:progress/value props)
-                  (:progress/completed props))
-        raw-max (or (:progress/max props) (:progress/total props) 100)
+  [{:progress/keys [value completed total] max-val :progress/max :as props}]
+  (let [raw-val (if (contains? props :progress/value) value completed)
+        raw-max (or max-val total 100)
         safe-max (if (and (number? raw-max) (pos? raw-max)) raw-max 100)]
     (cond
       (nil? raw-val) {:value nil :max safe-max :pct nil :indeterminate? true}
@@ -124,20 +122,17 @@
 
 (defn progress-attrs
   "Builds WAI-ARIA progressbar attrs; omits aria-valuenow when indeterminate."
-  [props]
-  (let [{:keys [value max pct indeterminate?]} (progress-metrics props)
-        lbl (:progress/label props)
-        vtxt (:progress/valuetext props)
-        tone (:progress/tone props)]
+  [{:progress/keys [id label valuetext tone] :as props}]
+  (let [{:keys [value max pct indeterminate?]} (progress-metrics props)]
     (cond-> {:role "progressbar"
              :aria-valuemin 0
              :aria-valuemax max}
       (not indeterminate?) (assoc :aria-valuenow value
-                                  :aria-valuetext (or vtxt (str pct "%")))
-      (and indeterminate? vtxt) (assoc :aria-valuetext vtxt)
+                                  :aria-valuetext (or valuetext (str pct "%")))
+      (and indeterminate? valuetext) (assoc :aria-valuetext valuetext)
       tone (assoc :data-tone (name tone))
-      (:progress/id props) (assoc :id (:progress/id props))
-      (and lbl (not (str/blank? lbl))) (assoc :aria-label lbl))))
+      id (assoc :id id)
+      (and label (not (str/blank? label))) (assoc :aria-label label))))
 
 (defn valid-progress-metrics?
   "Validates a metrics map against ProgressMetrics."

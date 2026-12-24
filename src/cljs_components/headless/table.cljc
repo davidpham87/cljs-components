@@ -15,24 +15,24 @@
 
 (defn init-sort
   "Constructs initial sort state map from props."
-  [props]
-  {:sort/key (:sort/key props)
-   :sort/dir (or (:sort/dir props) :asc)})
+  [{sort-key :sort/key sort-dir :sort/dir}]
+  {:sort/key sort-key
+   :sort/dir (or sort-dir :asc)})
 
 (defn toggle-sort
   "Toggles :asc/:desc on same column; switches to :asc on a new column."
-  [sort-state col-key]
-  (if (= col-key (:sort/key sort-state))
+  [{sort-key :sort/key sort-dir :sort/dir} col-key]
+  (if (= col-key sort-key)
     {:sort/key col-key
-     :sort/dir (if (= :asc (:sort/dir sort-state)) :desc :asc)}
+     :sort/dir (if (= :asc sort-dir) :desc :asc)}
     {:sort/key col-key
      :sort/dir :asc}))
 
 (defn aria-sort-value
   "Returns ascending/descending ONLY for active sorted column; else nil."
-  [sort-state col-key]
-  (when (= col-key (:sort/key sort-state))
-    (if (= :desc (:sort/dir sort-state))
+  [{sort-key :sort/key sort-dir :sort/dir} col-key]
+  (when (= col-key sort-key)
+    (if (= :desc sort-dir)
       "descending"
       "ascending")))
 
@@ -56,10 +56,9 @@
 
 (defn sort-rows
   "Returns stably sorted vector of rows based on sort-state and col-spec map."
-  [rows sort-state col-spec-map]
+  [rows {k :sort/key sort-dir :sort/dir} col-spec-map]
   (let [row-vec (vec (or rows []))
-        k (:sort/key sort-state)
-        dir (or (:sort/dir sort-state) :asc)]
+        dir (or sort-dir :asc)]
     (if (nil? k)
       row-vec
       (let [spec (get col-spec-map k)
@@ -68,10 +67,10 @@
 
 (defn sort-announcement
   "Formats live status text announcing current sort order and row count."
-  [col-label sort-state row-count]
-  (if (nil? (:sort/key sort-state))
+  [col-label {sort-key :sort/key sort-dir :sort/dir} row-count]
+  (if (nil? sort-key)
     ""
-    (let [dir-txt (if (= :desc (:sort/dir sort-state))
+    (let [dir-txt (if (= :desc sort-dir)
                     "descending"
                     "ascending")]
       (str "Sorted by " col-label ", " dir-txt ", " row-count " rows"))))

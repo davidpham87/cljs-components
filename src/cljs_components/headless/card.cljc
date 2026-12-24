@@ -15,11 +15,11 @@
 
 (defn init-state
   "Constructs initial collapsible card state from props."
-  [props]
-  (let [open? (if (some? (:card/default-expanded? props))
-                (boolean (:card/default-expanded? props))
+  [{:card/keys [id default-expanded?]}]
+  (let [open? (if (some? default-expanded?)
+                (boolean default-expanded?)
                 true)]
-    {:card/id (or (:card/id props) "cc-card")
+    {:card/id (or id "cc-card")
      :card/expanded? open?}))
 
 (defn toggle
@@ -34,17 +34,17 @@
 
 (defn build-trigger-attrs
   "Builds accessible trigger button attrs inside card heading."
-  [state props]
+  [{:card/keys [id expanded?]} props]
   {:type "button"
-   :aria-expanded (boolean (:card/expanded? state))
-   :aria-controls (panel-id (:card/id state))
+   :aria-expanded (boolean expanded?)
+   :aria-controls (panel-id id)
    :disabled (boolean (:card/disabled? props))})
 
 (defn build-panel-attrs
   "Builds panel attributes synchronized with expanded state."
-  [state]
-  {:id (panel-id (:card/id state))
-   :hidden (not (:card/expanded? state))})
+  [{:card/keys [id expanded?]}]
+  {:id (panel-id id)
+   :hidden (not expanded?)})
 
 (defn build-slot-state
   "Builds semantic data-state attr for card slots."

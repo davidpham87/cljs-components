@@ -20,18 +20,17 @@
 (defn alert
   "Renders an accessible alert/callout with role=alert or role=status."
   [props & children]
-  (let [p (or props {})
-        tone (or (:alert/tone p) :info)
-        compact? (boolean (:alert/compact? p))
-        slots (style/resolve-slots p :alert {:tone tone :compact? compact?})
+  (let [{:alert/keys [tone compact? title on-dismiss dismiss-label
+                      description footer] :as p} (or props {})
+        t (or tone :info)
+        cmp? (boolean compact?)
+        slots (style/resolve-slots p :alert {:tone t :compact? cmp?})
         s-attrs (cond-> {:data-state "idle"}
-                  compact? (assoc :data-compact "true"))
+                  cmp? (assoc :data-compact "true"))
         base (merge (apply dissoc p alert-keys) (prim/alert-attrs p))]
     [:div (style/slot-attrs slots :root s-attrs base)
-     (when-let [t (:alert/title p)] [:div (style/slot-attrs slots :title) t])
-     (dismiss-btn slots (:alert/on-dismiss p) (:alert/dismiss-label p))
-     (when-let [d (:alert/description p)]
-       [:p (style/slot-attrs slots :description) d])
+     (when title [:div (style/slot-attrs slots :title) title])
+     (dismiss-btn slots on-dismiss dismiss-label)
+     (when description [:p (style/slot-attrs slots :description) description])
      (when (seq children) (into [:div (style/slot-attrs slots :body)] children))
-     (when-let [f (:alert/footer p)]
-       [:div (style/slot-attrs slots :footer) f])]))
+     (when footer [:div (style/slot-attrs slots :footer) footer])]))

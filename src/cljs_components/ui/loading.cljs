@@ -12,16 +12,15 @@
 (defn spinner
   "Renders an accessible loading spinner with live status semantics."
   [props]
-  (let [p (or props {})
-        lbl (or (:label p) "Loading...")
-        show-lbl? (boolean (:show-label? p))
-        slots (style/resolve-slots p :spinner {:size (:size p)
-                                               :tone (:tone p)
-                                               :show-label? show-lbl?})
+  (let [{:keys [label show-label? size tone] :as p} (or props {})
+        lbl (or label "Loading...")
+        slots (style/resolve-slots p :spinner
+                                   {:size size :tone tone
+                                    :show-label? (boolean show-label?)})
         base (merge (apply dissoc p spinner-keys)
                     (prim/spinner-attrs (assoc p :label lbl)))
         s-attrs {:data-state "loading"
-                 :data-tone (name (or (:tone p) :default))}]
+                 :data-tone (name (or tone :default))}]
     [:span (style/slot-attrs slots :root s-attrs base)
      [:span (style/slot-attrs slots :ring {:aria-hidden "true"})]
      [:span (style/slot-attrs slots :label) lbl]]))
@@ -35,16 +34,16 @@
 (defn skeleton
   "Renders an aria-hidden skeleton placeholder (:line, :circle, :rect)."
   [props]
-  (let [p (or props {})
-        variant (or (:variant p) :line)
-        lines (max 1 (or (:lines p) 1))
-        slots (style/resolve-slots p :skeleton {:variant variant})
+  (let [{:keys [variant lines width height] :as p} (or props {})
+        v (or variant :line)
+        line-n (max 1 (or lines 1))
+        slots (style/resolve-slots p :skeleton {:variant v})
         base (merge (apply dissoc p skeleton-keys) (prim/skeleton-attrs p))
-        s-attrs {:data-state "loading" :data-variant (name variant)}
-        st (skeleton-style (:width p) (:height p))]
-    (if (= :line variant)
+        s-attrs {:data-state "loading" :data-variant (name v)}
+        st (skeleton-style width height)]
+    (if (= :line v)
       (into [:div (style/slot-attrs slots :root s-attrs base)]
-            (for [i (range lines)]
+            (for [i (range line-n)]
               ^{:key i}
               [:div (style/slot-attrs slots :line nil
                                       (when (seq st) {:style st}))]))

@@ -21,10 +21,10 @@
           children)))
 
 (defn- render-collapsible-body
-  [st on-toggle props children]
+  [st on-toggle {:card/keys [heading-level title] :as props} children]
   (let [slots (style/resolve-slots props :card st)
         s-state (h-card/build-slot-state st)
-        heading-tag (or (:card/heading-level props) :h3)
+        heading-tag (or heading-level :h3)
         extras (apply dissoc props card-keys)
         trig-attrs (merge (style/slot-attrs slots :trigger s-state)
                           (h-card/build-trigger-attrs st props)
@@ -35,7 +35,7 @@
     [:section (style/slot-attrs slots :root s-state extras)
      [heading-tag (style/slot-attrs slots :heading)
       [:button trig-attrs
-       [:span (:card/title props)]
+       [:span title]
        [:span (style/slot-attrs slots :icon {:aria-hidden "true"}) icon-txt]]]
      (into [:div panel-attrs] children)]))
 

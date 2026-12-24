@@ -36,27 +36,27 @@
     :else "idle"))
 
 (defn- select-label
-  [slots id props]
-  (when-let [lbl (:select/label props)]
+  [slots id {lbl :select/label req? :select/required?}]
+  (when lbl
     [:label (style/slot-attrs slots :label nil {:for id}) lbl
-     (when (:select/required? props)
+     (when req?
        [:span {:aria-hidden "true"} " *"])]))
 
 (defn- render-select-body
-  [st norm-opts on-chg props]
+  [{:select/keys [errors id] :as st} norm-opts on-chg
+   {:select/keys [helper] :as props}]
   (let [slots (style/resolve-slots props :select st)
-        err-first (first (:select/errors st))
+        err-first (first errors)
         s-state {:data-state (select-data-state st props)}
-        id (:select/id st)
         extras (apply dissoc props select-prop-keys)
         in-attrs (merge extras (style/slot-attrs slots :input s-state)
                         (sel/build-select-attrs st norm-opts props)
                         {:on-change on-chg})]
     [:div (style/slot-attrs slots :root s-state)
      (select-label slots id props)
-     (when-let [help (:select/helper props)]
+     (when helper
        [:div (style/slot-attrs slots :helper nil {:id (sel/helper-id id)})
-        help])
+        helper])
      (into [:select in-attrs] (render-options norm-opts))
      (when err-first
        [:div (style/slot-attrs slots :error nil
@@ -80,14 +80,14 @@
     (finally (rf/dispatch [::rf-sel/dispose rf-id]))))
 
 (defn- sync-local-select!
-  [st-atom props]
+  [st-atom {:select/keys [value error] :as props}]
   (when (contains? props :select/value)
     (let [cur @st-atom
-          nxt (sel/reconcile-external cur (:select/value props))]
+          nxt (sel/reconcile-external cur value)]
       (when-not (identical? cur nxt) (reset! st-atom nxt))))
   (when (contains? props :select/error)
     (let [cur @st-atom
-          nxt (sel/reconcile-error cur (:select/error props))]
+          nxt (sel/reconcile-error cur error)]
       (when-not (identical? cur nxt) (reset! st-atom nxt)))))
 
 (defn- select-local

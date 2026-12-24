@@ -44,14 +44,11 @@
     :else (str "o:" v)))
 
 (defn- normalize-map-option
-  [opt]
-  (let [v (if (contains? opt :option/value)
-            (:option/value opt)
-            (:value opt))
-        lbl (or (:option/label opt)
-                (:label opt)
-                (if (keyword? v) (name v) (str v)))
-        dis? (boolean (or (:option/disabled? opt) (:disabled opt)))]
+  [{opt-val :option/value opt-lbl :option/label opt-dis :option/disabled?
+    :keys [value label disabled] :as opt}]
+  (let [v (if (contains? opt :option/value) opt-val value)
+        lbl (or opt-lbl label (if (keyword? v) (name v) (str v)))
+        dis? (boolean (or opt-dis disabled))]
     {:option/value v
      :option/label (str lbl)
      :option/disabled? dis?
@@ -91,12 +88,10 @@
 
 (defn described-by
   "Joins helper id and (only when invalid) error id for aria-describedby."
-  [state props]
-  (let [id (:select/id state)
-        show-err? (and (false? (:select/valid? state))
-                       (seq (:select/errors state)))
+  [{:select/keys [id valid? errors]} {:select/keys [helper]}]
+  (let [show-err? (and (false? valid?) (seq errors))
         ids (cond-> []
-              (not (str/blank? (:select/helper props))) (conj (helper-id id))
+              (not (str/blank? helper)) (conj (helper-id id))
               show-err? (conj (error-id id)))]
     (when (seq ids) (str/join " " ids))))
 
@@ -108,24 +103,22 @@
 
 (defn init-state
   "Constructs initial select state from props."
-  [props]
-  (let [val (:select/value props)
-        errs (error->vec (:select/error props))]
-    {:select/id (or (:select/id props) "cc-select")
-     :select/value val
-     :select/last-external val
+  [{:select/keys [id value error]}]
+  (let [errs (error->vec error)]
+    {:select/id (or id "cc-select")
+     :select/value value
+     :select/last-external value
      :select/valid? (empty? errs)
      :select/errors errs}))
 
 (defn reconcile-error
   "Updates :select/valid? and :select/errors when external :select/error moves."
-  [state err]
+  [{:select/keys [errors valid?] :as state} err]
   (let [errs (error->vec err)
-        valid? (empty? errs)]
-    (if (and (= errs (:select/errors state))
-             (= valid? (:select/valid? state)))
+        nxt-valid? (empty? errs)]
+    (if (and (= errs errors) (= nxt-valid? valid?))
       state
-      (assoc state :select/valid? valid? :select/errors errs))))
+      (assoc state :select/valid? nxt-valid? :select/errors errs))))
 
 (defn on-change
   "Updates select state by decoding raw DOM string against options."
@@ -144,19 +137,19 @@
 
 (defn build-select-attrs
   "Builds accessible <select> DOM and ARIA attribute map."
-  [state _options props]
+  [{:select/keys [id value valid?] :as state} _options
+   {:select/keys [disabled? required? aria-label]
+    sel-name :select/name :as props}]
   (let [desc (described-by state props)
-        base {:id (:select/id state)
-              :value (encode-dom-val (:select/value state))
-              :disabled (boolean (:select/disabled? props))
-              :aria-invalid (if (false? (:select/valid? state))
-                              "true"
-                              "false")}]
+        base {:id id
+              :value (encode-dom-val value)
+              :disabled (boolean disabled?)
+              :aria-invalid (if (false? valid?) "true" "false")}]
     (cond-> base
       desc (assoc :aria-describedby desc)
-      (:select/required? props) (assoc :required true :aria-required "true")
-      (:select/aria-label props) (assoc :aria-label (:select/aria-label props))
-      (:select/name props) (assoc :name (:select/name props)))))
+      required? (assoc :required true :aria-required "true")
+      aria-label (assoc :aria-label aria-label)
+      sel-name (assoc :name sel-name))))
 
 (defn valid-state?
   "Validates a state map against SelectState."

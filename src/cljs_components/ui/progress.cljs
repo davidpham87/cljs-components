@@ -14,19 +14,17 @@
 (defn progress-bar
   "Renders a WAI-ARIA progressbar supporting indeterminate, tone, valuetext."
   [props]
-  (let [p (or props {})
+  (let [{:progress/keys [tone show-pct? valuetext label] :as p} (or props {})
         {:keys [pct indeterminate?]} (prim/progress-metrics p)
-        tone (:progress/tone p)
         slots (style/resolve-slots p :progress {:tone tone
                                                 :indeterminate? indeterminate?})
-        show-pct? (and (not indeterminate?)
-                       (if (some? (:progress/show-pct? p))
-                         (boolean (:progress/show-pct? p)) true))
-        val-txt (or (:progress/valuetext p) (when pct (str pct "%")))
+        show? (and (not indeterminate?)
+                   (if (some? show-pct?) (boolean show-pct?) true))
+        val-txt (or valuetext (when pct (str pct "%")))
         s-attrs (cond-> {:data-state (if indeterminate? "indeterminate" "idle")}
                   tone (assoc :data-tone (name tone)))]
     [:div (style/slot-attrs slots :root s-attrs)
-     (progress-header slots (:progress/label p) show-pct? val-txt)
+     (progress-header slots label show? val-txt)
      [:div (style/slot-attrs slots :track (prim/progress-attrs p))
       [:div (style/slot-attrs slots :fill nil
                               (when-not indeterminate?

@@ -8,19 +8,17 @@
 (defn key-value-list
   "Renders a semantic <dl>/<dt>/<dd> key-value list with optional :kv/empty."
   [props]
-  (let [p (or props {})
-        title (:kv/title p)
-        items (vec (or (:kv/items p) []))
+  (let [{:kv/keys [title items] empty-node :kv/empty :as p} (or props {})
+        item-vec (vec (or items []))
         slots (style/resolve-slots p :kv-list {})
-        clean (apply dissoc p kv-keys)
-        empty-node (:kv/empty p)]
+        clean (apply dissoc p kv-keys)]
     [:div (style/slot-attrs slots :root {:data-state "idle"} clean)
      (when title
        [:h3 (style/slot-attrs slots :title) title])
-     (if (and (empty? items) (some? empty-node))
+     (if (and (empty? item-vec) (some? empty-node))
        [:div (style/slot-attrs slots :empty) empty-node]
        [:dl (style/slot-attrs slots :list)
-        (for [[idx [k v]] (map-indexed vector items)]
+        (for [[idx [k v]] (map-indexed vector item-vec)]
           ^{:key (str idx "-" k)}
           [:div (style/slot-attrs slots :row)
            [:dt (style/slot-attrs slots :key) k]

@@ -13,16 +13,16 @@
    :on-copy :on-error :variant :size :loading? :skin :slots :slot-mode :class])
 
 (defn- button-state
-  [p]
-  (cond (:loading? p) "loading" (:disabled p) "disabled" :else "idle"))
+  [{:keys [loading? disabled]}]
+  (cond loading? "loading" disabled "disabled" :else "idle"))
 
 (defn button
   "Renders an accessible button with open skin variant/size/loading support."
   [props & children]
-  (let [p (or props {})
-        slots (style/resolve-slots p :button {:variant (:variant p)
-                                              :size (:size p)
-                                              :loading? (:loading? p)})
+  (let [{:keys [variant size loading?] :as p} (or props {})
+        slots (style/resolve-slots p :button {:variant variant
+                                              :size size
+                                              :loading? loading?})
         base (merge (apply dissoc p custom-keys) (prim/button-attrs p))
         s-attrs {:data-state (button-state p)}]
     (into [:button (style/slot-attrs slots :root s-attrs base)] children)))
@@ -35,10 +35,9 @@
 (defn icon-button
   "Renders an accessible icon-only button; warns when :aria-label is missing."
   [props & children]
-  (let [p (or props {})
-        lbl (:aria-label p)
-        slots (style/resolve-slots p :icon-button {:variant (:variant p)
-                                                   :size (:size p)})
+  (let [{:keys [variant size] lbl :aria-label :as p} (or props {})
+        slots (style/resolve-slots p :icon-button {:variant variant
+                                                   :size size})
         base (merge (apply dissoc p custom-keys) (prim/icon-button-attrs p))]
     (when (and (exists? js/console) (str/blank? (str lbl)))
       (.warn js/console "icon-button requires a non-blank :aria-label"))
@@ -63,39 +62,38 @@
           (js/setTimeout #(reset! status-atom :idle) (or reset-ms 1500))))
 
 (defn- write-clipboard!
-  [txt status-atom timer-atom props]
+  [txt status-atom timer-atom {:keys [reset-ms on-error on-copy]}]
   (let [clip (when (exists? js/navigator) (.-clipboard js/navigator))
-        ms (:reset-ms props)
         fail! (fn [err]
                 (reset! status-atom :error)
-                (when-let [f (:on-error props)] (f err))
-                (schedule-reset! status-atom timer-atom ms))]
+                (when on-error (on-error err))
+                (schedule-reset! status-atom timer-atom reset-ms))]
     (if (and clip (fn? (.-writeText clip)))
       (-> (.writeText clip (or txt ""))
           (.then (fn []
                    (reset! status-atom :copied)
-                   (when-let [f (:on-copy props)] (f txt))
-                   (schedule-reset! status-atom timer-atom ms)))
+                   (when on-copy (on-copy txt))
+                   (schedule-reset! status-atom timer-atom reset-ms)))
           (.catch fail!))
       (fail! (js/Error. "Clipboard API unavailable")))))
 
 (defn- copy-label
-  [status props]
+  [status {:keys [copied-label error-label label]}]
   (case status
-    :copied (or (:copied-label props) "Copied")
-    :error (or (:error-label props) "Copy failed")
-    (or (:label props) "Copy")))
+    :copied (or copied-label "Copied")
+    :error (or error-label "Copy failed")
+    (or label "Copy")))
 
 (defn copy-button
   "Renders a button that copies :text to the clipboard with live feedback."
   [props]
   (r/with-let [status (r/atom :idle)
                timer (atom nil)]
-    (let [p (or props {})
-          txt (or (:copy/text p) (:text p) "")
+    (let [{:keys [size variant text] copy-txt :copy/text :as p} (or props {})
+          txt (or copy-txt text "")
           slots (style/resolve-slots p :copy-button {:status @status
-                                                     :size (:size p)
-                                                     :variant (:variant p)})
+                                                     :size size
+                                                     :variant variant})
           base (merge (apply dissoc p copy-keys)
                       (prim/button-attrs (assoc p :on-click nil))
                       {:on-click #(write-clipboard! txt status timer p)})
