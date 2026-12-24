@@ -44,11 +44,12 @@
 
 (defn step-status
   "Derives :error, :current, :completed, or :upcoming for step at idx."
-  [{:stepper/keys [current-idx completed-ids] :as state} step idx]
+  [{:stepper/keys [current-idx completed-ids] :as state}
+   {:step/keys [id] :as step} idx]
   (cond
     (step-has-error? state step) :error
     (= idx current-idx) :current
-    (or (contains? completed-ids (:step/id step))
+    (or (contains? completed-ids id)
         (< idx current-idx)) :completed
     :else :upcoming))
 
@@ -56,48 +57,48 @@
   "Pure guard checking if transition to target-idx is permitted."
   [{:stepper/keys [current-idx linear? completed-ids] :as state}
    steps target-idx]
-  (let [n (count steps)]
+  (let [n (count steps)
+        {:step/keys [disabled? id]} (nth steps target-idx nil)]
     (boolean
      (and (integer? target-idx)
           (<= 0 target-idx (dec n))
-          (not (:step/disabled? (nth steps target-idx)))
+          (not disabled?)
           (or (not linear?)
               (<= target-idx current-idx)
               (and (= target-idx (inc current-idx))
                    (not (step-has-error? state (nth steps current-idx))))
-              (contains? completed-ids
-                         (:step/id (nth steps target-idx))))))))
+              (contains? completed-ids id))))))
 
 (defn can-advance?
   "Returns true when advancing to the next step is allowed."
-  [state steps]
-  (can-go-to? state steps (inc (:stepper/current-idx state))))
+  [{:stepper/keys [current-idx] :as state} steps]
+  (can-go-to? state steps (inc current-idx)))
 
 (defn can-retreat?
   "Returns true when stepping back to the previous step is allowed."
-  [state steps]
-  (can-go-to? state steps (dec (:stepper/current-idx state))))
+  [{:stepper/keys [current-idx] :as state} steps]
+  (can-go-to? state steps (dec current-idx)))
 
 (defn go-to
   "Transitions to target-idx when permitted by guards."
-  [state steps target-idx]
+  [{:stepper/keys [current-idx] :as state} steps target-idx]
   (if (can-go-to? state steps target-idx)
-    (let [cur (:stepper/current-idx state)
-          cur-step (nth steps cur)]
+    (let [cur current-idx
+          {:step/keys [id] :as cur-step} (nth steps cur)]
       (cond-> (assoc state :stepper/current-idx target-idx)
         (and (> target-idx cur) (not (step-has-error? state cur-step)))
-        (update :stepper/completed-ids conj (:step/id cur-step))))
+        (update :stepper/completed-ids conj id)))
     state))
 
 (defn go-next
   "Advances one step forward if permitted."
-  [state steps]
-  (go-to state steps (inc (:stepper/current-idx state))))
+  [{:stepper/keys [current-idx] :as state} steps]
+  (go-to state steps (inc current-idx)))
 
 (defn go-prev
   "Moves one step backward if permitted."
-  [state steps]
-  (go-to state steps (dec (:stepper/current-idx state))))
+  [{:stepper/keys [current-idx] :as state} steps]
+  (go-to state steps (dec current-idx)))
 
 (defn mark-completed
   "Marks step-id as completed."
@@ -111,8 +112,8 @@
 
 (defn reconcile-external
   "Syncs controlled external :stepper/current-idx when it changes."
-  [state steps ext-idx]
-  (if (= ext-idx (:stepper/last-external state))
+  [{:stepper/keys [last-external] :as state} steps ext-idx]
+  (if (= ext-idx last-external)
     state
     (assoc state
            :stepper/current-idx (clamp-idx (or ext-idx 0) (count steps))

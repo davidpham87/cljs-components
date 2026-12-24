@@ -61,9 +61,9 @@
         dir (or sort-dir :asc)]
     (if (nil? k)
       row-vec
-      (let [spec (get col-spec-map k)
-            key-fn (or (:col/key-fn spec) #(get % k))]
-        (vec (sort-by key-fn #(compare-values dir %1 %2) row-vec))))))
+      (let [{:col/keys [key-fn]} (get col-spec-map k)
+            kfn (or key-fn #(get % k))]
+        (vec (sort-by kfn #(compare-values dir %1 %2) row-vec))))))
 
 (defn sort-announcement
   "Formats live status text announcing current sort order and row count."

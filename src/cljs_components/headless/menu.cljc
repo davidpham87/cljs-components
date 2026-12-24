@@ -30,8 +30,8 @@
       (boolean separator?)))
 
 (defn- non-selectable?
-  [item]
-  (or (separator? item) (boolean (:item/disabled? item))))
+  [{:item/keys [disabled?] :as item}]
+  (or (separator? item) (boolean disabled?)))
 
 (def ^:private roving-opts
   {:id-key :item/id
@@ -74,12 +74,15 @@
 
 (defn- find-item
   [items item-id]
-  (some #(when (= (:item/id %) item-id) %) (or items [])))
+  (some (fn [{:item/keys [id] :as item}] (when (= id item-id) item))
+        (or items [])))
 
 (defn- rotated-from
   [coll current-id]
   (let [n (count coll)
-        idx (first (keep-indexed #(when (= (:item/id %2) current-id) %1) coll))]
+        idx (first (keep-indexed
+                    (fn [i {:item/keys [id]}] (when (= id current-id) i))
+                    coll))]
     (if (and idx (pos? n))
       (let [start (mod (inc idx) n)]
         (concat (subvec coll start) (subvec coll 0 start)))
@@ -95,9 +98,9 @@
                     (rotated-from cands current-id)
                     (concat (when-let [cur (find-item cands current-id)] [cur])
                             (rotated-from cands current-id)))]
-      (some #(when (str/starts-with? (str/lower-case (str (:item/label %)))
-                                     needle)
-               (:item/id %))
+      (some (fn [{:item/keys [id label]}]
+              (when (str/starts-with? (str/lower-case (str label)) needle)
+                id))
             ordered))))
 
 (defn init-state
@@ -135,15 +138,15 @@
 
 (defn toggle-menu
   "Toggles menu open/closed state."
-  [state items]
-  (if (:menu/open? state)
+  [{:menu/keys [open?] :as state} items]
+  (if open?
     (close-menu state)
     (open-menu state items :first)))
 
 (defn reconcile-external
   "Syncs controlled external :menu/open? when it changes."
-  [state items ext-open?]
-  (if (= ext-open? (:menu/last-external state))
+  [{:menu/keys [last-external] :as state} items ext-open?]
+  (if (= ext-open? last-external)
     state
     (let [s1 (assoc state :menu/last-external ext-open?)]
       (if ext-open? (open-menu s1 items :first) (close-menu s1)))))
@@ -181,22 +184,22 @@
 
 (defn on-trigger-key-down
   "Handles keyboard activation on the menu trigger button."
-  [state items key-name]
+  [{:menu/keys [open?] :as state} items key-name]
   (cond
     (#{"ArrowDown" "Enter" " "} key-name)
-    (let [s1 (open-menu state items :first)]
-      {:state s1 :focus-id (:menu/active-id s1) :prevent-default? true})
+    (let [{:menu/keys [active-id] :as s1} (open-menu state items :first)]
+      {:state s1 :focus-id active-id :prevent-default? true})
     (= "ArrowUp" key-name)
-    (let [s1 (open-menu state items :last)]
-      {:state s1 :focus-id (:menu/active-id s1) :prevent-default? true})
-    (and (= "Escape" key-name) (:menu/open? state))
+    (let [{:menu/keys [active-id] :as s1} (open-menu state items :last)]
+      {:state s1 :focus-id active-id :prevent-default? true})
+    (and (= "Escape" key-name) open?)
     {:state (close-menu state) :restore-focus? true :prevent-default? true}
     :else
     {:state state :prevent-default? false}))
 
 (defn- select-active
-  [state items]
-  (let [item (find-item (enabled-items items) (:menu/active-id state))]
+  [{:menu/keys [active-id] :as state} items]
+  (let [item (find-item (enabled-items items) active-id)]
     (if item
       {:state (close-menu state) :action :select :item item
        :restore-focus? true :prevent-default? true}
@@ -206,10 +209,10 @@
   "Handles keyboard navigation, activation, Escape, and typeahead in menu."
   ([state items key-name]
    (on-menu-key-down state items key-name 0))
-  ([state items key-name now-ms]
+  ([{:menu/keys [active-id] :as state} items key-name now-ms]
    (cond
      (#{"ArrowDown" "ArrowUp" "Home" "End"} key-name)
-     (let [nxt (roving/move items (:menu/active-id state) key-name roving-opts)]
+     (let [nxt (roving/move items active-id key-name roving-opts)]
        {:state (assoc state :menu/active-id nxt) :action :move
         :focus-id nxt :prevent-default? true})
      (#{"Enter" " "} key-name) (select-active state items)

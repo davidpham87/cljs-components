@@ -29,10 +29,10 @@
     [:option {:value dom-value :disabled disabled?} label]))
 
 (defn- select-data-state
-  [st props]
+  [{:select/keys [valid?]} {:select/keys [disabled?]}]
   (cond
-    (:select/disabled? props) "disabled"
-    (false? (:select/valid? st)) "invalid"
+    disabled? "disabled"
+    (false? valid?) "invalid"
     :else "idle"))
 
 (defn- select-label
@@ -59,19 +59,20 @@
         helper])
      (into [:select in-attrs] (render-options norm-opts))
      (when err-first
-       [:div (style/slot-attrs slots :error nil
-                               {:id (sel/error-id id) :role "alert"})
-        (str (:error/message err-first))])]))
+       (let [{:error/keys [message]} err-first]
+         [:div (style/slot-attrs slots :error nil
+                                 {:id (sel/error-id id) :role "alert"})
+          (str message)]))]))
 
 (defn- select-reframe
-  [rf-id norm-opts props]
+  [rf-id norm-opts {:select/keys [value error] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-sel/init rf-id props])]
     (when (contains? props :select/value)
-      (rf/dispatch-sync [::rf-sel/reconcile rf-id (:select/value props) props]))
+      (rf/dispatch-sync [::rf-sel/reconcile rf-id value props]))
     (let [raw-st (or @(rf/subscribe [::rf-sel/state rf-id])
                      (sel/init-state props))
           st (if (contains? props :select/error)
-               (sel/reconcile-error raw-st (:select/error props))
+               (sel/reconcile-error raw-st error)
                raw-st)
           on-chg #(rf/dispatch-sync
                    [::rf-sel/change rf-id (.. % -target -value)
@@ -91,21 +92,22 @@
       (when-not (identical? cur nxt) (reset! st-atom nxt)))))
 
 (defn- select-local
-  [norm-opts props]
+  [norm-opts {:keys [on-change] :as props}]
   (r/with-let [st-atom (r/atom (sel/init-state props))]
     (sync-local-select! st-atom props)
     (let [on-chg (fn [^js e]
-                   (let [nxt (sel/on-change @st-atom
-                                            (.. e -target -value) norm-opts)]
+                   (let [{:select/keys [value] :as nxt}
+                         (sel/on-change @st-atom
+                                        (.. e -target -value) norm-opts)]
                      (reset! st-atom nxt)
-                     (when-let [f (:on-change props)]
-                       (f (:select/value nxt)))))]
+                     (when on-change
+                       (on-change value))))]
       (render-select-body @st-atom norm-opts on-chg props))))
 
 (defn select
   "Renders an accessible <select> supporting Controlled and Re-frame modes."
-  [props]
-  (let [norm-opts (sel/normalize-options (:select/options props))]
-    (if-let [rf-id (:rf/id props)]
+  [{:select/keys [options] rf-id :rf/id :as props}]
+  (let [norm-opts (sel/normalize-options options)]
+    (if rf-id
       [select-reframe rf-id norm-opts props]
       [select-local norm-opts props])))

@@ -237,11 +237,12 @@
 
 (defn select-date
   "Selects ISO date in :single or :range mode respecting bounds."
-  [state iso {min-iso :date-picker/min max-iso :date-picker/max
-              :date-picker/keys [inline?]}]
+  [{:date-picker/keys [mode] :as state} iso
+   {min-iso :date-picker/min max-iso :date-picker/max
+    :date-picker/keys [inline?]}]
   (if-not (in-bounds? iso min-iso max-iso)
     state
-    (if (= :range (:date-picker/mode state))
+    (if (= :range mode)
       (select-range state iso (boolean inline?))
       (cond-> (assoc state :date-picker/value iso
                      :date-picker/focused-iso iso)
@@ -254,8 +255,8 @@
     (if end? (- 6 idx) (- idx))))
 
 (defn- nav-target-date
-  [state cur key-name shift?]
-  (let [ws (:date-picker/week-start state)]
+  [{:date-picker/keys [week-start]} cur key-name shift?]
+  (let [ws week-start]
     (case key-name
       "ArrowLeft" (add-days cur -1)
       "ArrowRight" (add-days cur 1)
@@ -274,11 +275,11 @@
 
 (defn on-grid-key-down
   "Pure keyboard handler for calendar grid navigation and selection."
-  [state key-evt props]
+  [state key-evt {:date-picker/keys [inline?]}]
   (let [k (if (string? key-evt) key-evt (:key key-evt))
         sh? (and (map? key-evt) (boolean (:shift? key-evt)))
         cur (grid-cur-date state)
-        inline? (boolean (:date-picker/inline? props))]
+        inline? (boolean inline?)]
     (cond
       (= "Escape" k)
       {:state (if inline? state (assoc state :date-picker/open? false))
@@ -293,8 +294,8 @@
 
 (defn reconcile-external
   "Syncs controlled :date-picker/value when it changes."
-  [state ext-val]
-  (if (= ext-val (:date-picker/last-external state))
+  [{:date-picker/keys [last-external] :as state} ext-val]
+  (if (= ext-val last-external)
     state
     (let [s1 (assoc state :date-picker/value ext-val
                     :date-picker/last-external ext-val)

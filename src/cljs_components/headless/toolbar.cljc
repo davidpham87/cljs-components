@@ -18,8 +18,8 @@
       (boolean separator?)))
 
 (defn- non-navigable?
-  [item]
-  (or (separator? item) (boolean (:item/disabled? item))))
+  [{:item/keys [disabled?] :as item}]
+  (or (separator? item) (boolean disabled?)))
 
 (defn- roving-opts
   [{:toolbar/keys [orientation dir]}]
@@ -51,9 +51,8 @@
 
 (defn on-key-down
   "Pure roving keyboard transition for toolbar items."
-  [state items key-name]
-  (if-let [nxt (roving/move items (:toolbar/active-id state)
-                            key-name (roving-opts state))]
+  [{:toolbar/keys [active-id] :as state} items key-name]
+  (if-let [nxt (roving/move items active-id key-name (roving-opts state))]
     {:state (assoc state :toolbar/active-id nxt)
      :focus-id nxt :prevent-default? true}
     {:state state :focus-id nil :prevent-default? false}))

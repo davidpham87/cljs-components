@@ -136,7 +136,7 @@
 
 (defn slider
   "Renders an accessible single or range slider (Controlled or Re-frame)."
-  [props]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props}]
+  (if rf-id
     [slider-reframe rf-id props]
     [slider-local props]))

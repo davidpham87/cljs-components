@@ -55,27 +55,25 @@
   (or trigger-hovered? content-hovered? focused?))
 
 (defn- schedule-or-open
-  [state]
-  (let [ms (:tooltip/open-delay-ms state)]
-    (if (pos? ms)
-      {:state state :effects [[:fx/cancel-close] [:fx/schedule-open ms]]}
-      {:state (assoc state :tooltip/open? true)
-       :effects [[:fx/cancel-open] [:fx/cancel-close]]})))
+  [{:tooltip/keys [open-delay-ms] :as state}]
+  (if (pos? open-delay-ms)
+    {:state state :effects [[:fx/cancel-close] [:fx/schedule-open open-delay-ms]]}
+    {:state (assoc state :tooltip/open? true)
+     :effects [[:fx/cancel-open] [:fx/cancel-close]]}))
 
 (defn- schedule-or-close
-  [state]
-  (let [ms (:tooltip/close-delay-ms state)]
-    (if (pos? ms)
-      {:state state :effects [[:fx/cancel-open] [:fx/schedule-close ms]]}
-      {:state (assoc state :tooltip/open? false)
-       :effects [[:fx/cancel-open] [:fx/cancel-close]]})))
+  [{:tooltip/keys [close-delay-ms] :as state}]
+  (if (pos? close-delay-ms)
+    {:state state :effects [[:fx/cancel-open] [:fx/schedule-close close-delay-ms]]}
+    {:state (assoc state :tooltip/open? false)
+     :effects [[:fx/cancel-open] [:fx/cancel-close]]}))
 
 (defn on-trigger-enter
   "Handles pointer entering the trigger element."
   [state]
-  (let [s1 (assoc state :tooltip/trigger-hovered? true
-                  :tooltip/dismissed? false)]
-    (if (:tooltip/open? s1)
+  (let [{:tooltip/keys [open?] :as s1}
+        (assoc state :tooltip/trigger-hovered? true :tooltip/dismissed? false)]
+    (if open?
       {:state s1 :effects [[:fx/cancel-close]]}
       (schedule-or-open s1))))
 
@@ -120,8 +118,8 @@
 
 (defn on-open-timer
   "Completes delayed open if still engaged and not dismissed."
-  [state]
-  (if (and (engaged? state) (not (:tooltip/dismissed? state)))
+  [{:tooltip/keys [dismissed?] :as state}]
+  (if (and (engaged? state) (not dismissed?))
     {:state (assoc state :tooltip/open? true) :effects []}
     {:state state :effects []}))
 

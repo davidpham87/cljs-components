@@ -120,8 +120,8 @@
 
 (defn sheet
   "Renders a native <dialog> side/bottom drawer sheet."
-  [props & children]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props} & children]
+  (if rf-id
     [sheet-reframe rf-id props children]
     (let [st (sheet/init-state props)]
       (render-sheet st (:on-close props) props children))))

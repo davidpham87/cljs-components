@@ -78,8 +78,8 @@
 
 (defn form-controller
   "Renders a Malli-validated <form noValidate> orchestrator."
-  [props render-fn]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props} render-fn]
+  (if rf-id
     [form-reframe rf-id props render-fn]
     (r/with-let [st-atom (r/atom (fc/init-state props))]
       (render-form @st-atom props (local-handlers st-atom props) render-fn))))

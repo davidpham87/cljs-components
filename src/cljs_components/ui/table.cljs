@@ -167,16 +167,16 @@
 
 (defn data-table
   "Renders a sortable accessible data table (Controlled, local, or :rf/id)."
-  [props]
+  [{rf-id :rf/id :table/keys [sort-state] :keys [on-sort] :as props}]
   (cond
-    (:rf/id props)
-    [data-table-reframe (:rf/id props) props]
+    rf-id
+    [data-table-reframe rf-id props]
 
     (contains? props :table/sort-state)
-    (render-data-table (:table/sort-state props) (:on-sort props) props)
+    (render-data-table sort-state on-sort props)
 
     :else
     (r/with-let [sort-atom (r/atom (h-tbl/init-sort props))]
       (let [on-s #(do (swap! sort-atom h-tbl/toggle-sort %)
-                      (when-let [f (:on-sort props)] (f %)))]
+                      (when on-sort (on-sort %)))]
         (render-data-table @sort-atom on-s props)))))

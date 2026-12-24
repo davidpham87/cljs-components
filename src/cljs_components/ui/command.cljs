@@ -55,7 +55,7 @@
      (when shortcut [:span (style/slot-attrs slots :shortcut) shortcut])]))
 
 (defn- render-groups
-  [slots st groups props on-select]
+  [slots st groups {:command/keys [empty-text]} on-select]
   [:ul (style/slot-attrs slots :list nil (cmd/build-list-attrs st))
    (if (seq groups)
      (for [{:group/keys [label items]} groups]
@@ -66,7 +66,7 @@
         [:ul {:role "group"}
          (map #(render-item slots st % on-select) items)]])
      [:li (style/slot-attrs slots :empty nil {:role "presentation"})
-      (or (:command/empty-text props) "No matching commands")])])
+      (or empty-text "No matching commands")])])
 
 (defn- light-dismiss-attrs
   [pressed-out]
@@ -81,7 +81,8 @@
          (.close (.-currentTarget e)))))})
 
 (defn- render-palette-dom
-  [{:command/keys [open? query recent-ids] :as st} items handlers props
+  [{:command/keys [open? query recent-ids] :as st} items
+   {:keys [on-close on-query on-key-down on-select]} props
    input-ref pressed-out]
   (let [slots (style/resolve-slots props :command-palette st :dialog)
         vis (cmd/filter-items items query recent-ids)
@@ -89,7 +90,7 @@
         d-attrs (merge (style/slot-attrs slots :dialog nil
                                          (cmd/build-dialog-attrs st props))
                        {:ref #(sync-dialog! % open? input-ref)
-                        :on-close (:on-close handlers)}
+                        :on-close on-close}
                        (light-dismiss-attrs pressed-out))]
     [:dialog d-attrs
      [:div (style/slot-attrs slots :panel)
@@ -97,29 +98,29 @@
        [:input (merge (style/slot-attrs slots :input nil
                                         (cmd/build-input-attrs st props))
                       {:ref #(reset! input-ref %)
-                       :on-change #((:on-query handlers) (.. % -target -value))
-                       :on-key-down (:on-key-down handlers)})]]
-      (render-groups slots st groups props (:on-select handlers))]]))
+                       :on-change #(on-query (.. % -target -value))
+                       :on-key-down on-key-down})]]
+      (render-groups slots st groups props on-select)]]))
 
 (defn- render-palette-view
-  [st items handlers props]
+  [st items {:keys [on-toggle] :as handlers}
+   {:command/keys [hotkey?]} props]
   (r/with-let [input-ref (atom nil)
                pressed-out (atom false)
                hotkey-fn (atom nil)]
     (detach-hotkey! @hotkey-fn)
-    (reset! hotkey-fn (attach-hotkey! (:command/hotkey? props)
-                                      (:on-toggle handlers)))
+    (reset! hotkey-fn (attach-hotkey! hotkey? on-toggle))
     (render-palette-dom st items handlers props input-ref pressed-out)
     (finally (detach-hotkey! @hotkey-fn))))
 
 (defn- rf-handlers
-  [rf-id items props]
+  [rf-id items {:keys [on-select] :as props}]
   {:on-toggle #(rf/dispatch-sync [::rf-cmd/toggle rf-id items props])
    :on-close #(rf/dispatch-sync [::rf-cmd/close rf-id props])
    :on-query #(rf/dispatch-sync [::rf-cmd/set-query rf-id % items props])
-   :on-select (fn [item]
+   :on-select (fn [{:item/keys [id] :as item}]
                 (rf/dispatch-sync [::rf-cmd/select rf-id item props])
-                (when-let [f (:on-select props)] (f (:item/id item) item)))
+                (when on-select (on-select id item)))
    :on-key-down (fn [^js e]
                   (let [k (.-key e)]
                     (when (#{"ArrowDown" "ArrowUp" "Home" "End"
@@ -129,48 +130,48 @@
                        [::rf-cmd/key-down rf-id k items props]))))})
 
 (defn- local-handlers
-  [st-atom items props]
+  [st-atom items {:keys [on-select on-open-change] :as props}]
   {:on-toggle #(swap! st-atom cmd/toggle-palette items)
    :on-close #(do (swap! st-atom cmd/close-palette)
-                  (when-let [f (:on-open-change props)] (f false)))
+                  (when on-open-change (on-open-change false)))
    :on-query #(swap! st-atom cmd/set-query % items)
-   :on-select (fn [item]
+   :on-select (fn [{:item/keys [id] :as item}]
                 (let [{:keys [state]} (cmd/select-item @st-atom item)]
                   (reset! st-atom state)
-                  (when-let [f (:on-select props)] (f (:item/id item) item))))
+                  (when on-select (on-select id item))))
    :on-key-down (fn [^js e]
-                  (let [res (cmd/on-key-down @st-atom (.-key e) items)]
-                    (when (:prevent-default? res) (.preventDefault e))
-                    (reset! st-atom (:state res))
-                    (when-let [it (:item res)]
-                      (when-let [f (:on-select props)]
-                        (f (:item/id it) it)))))})
-
+                  (let [{:keys [prevent-default? state item]}
+                        (cmd/on-key-down @st-atom (.-key e) items)]
+                    (when prevent-default? (.preventDefault e))
+                    (reset! st-atom state)
+                    (when (and item on-select)
+                      (let [{:item/keys [id]} item]
+                        (on-select id item))))})
 (defn- command-reframe
-  [rf-id items props]
+  [rf-id items {:command/keys [open?] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-cmd/init rf-id props])]
     (when (contains? props :command/open?)
       (rf/dispatch-sync
-       [::rf-cmd/reconcile rf-id (:command/open? props) items props]))
+       [::rf-cmd/reconcile rf-id open? items props]))
     (let [st (or @(rf/subscribe [::rf-cmd/state rf-id])
                  (cmd/init-state props))]
       (render-palette-view st items (rf-handlers rf-id items props) props))
     (finally (rf/dispatch [::rf-cmd/dispose rf-id]))))
 
 (defn- command-local
-  [items props]
+  [items {:command/keys [open?] :as props}]
   (r/with-let [st-atom (r/atom (cmd/init-state props))]
     (when (contains? props :command/open?)
       (let [cur @st-atom
-            nxt (cmd/reconcile-external cur (:command/open? props) items)]
+            nxt (cmd/reconcile-external cur open? items)]
         (when-not (identical? cur nxt) (reset! st-atom nxt))))
     (render-palette-view @st-atom items (local-handlers st-atom items props)
                          props)))
 
 (defn command-palette
   "Renders a fuzzy-search native <dialog> command palette."
-  [props]
-  (let [items (vec (or (:command/items props) []))]
-    (if-let [rf-id (:rf/id props)]
-      [command-reframe rf-id items props]
-      [command-local items props])))
+  [{:command/keys [items] rf-id :rf/id :as props}]
+  (let [items-vec (vec (or items []))]
+    (if rf-id
+      [command-reframe rf-id items-vec props]
+      [command-local items-vec props])))

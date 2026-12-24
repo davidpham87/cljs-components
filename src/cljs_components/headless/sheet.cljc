@@ -61,8 +61,8 @@
 
 (defn reconcile-external
   "Syncs controlled external :sheet/open? when it changes."
-  [state ext-open?]
-  (if (= ext-open? (:sheet/last-external state))
+  [{:sheet/keys [last-external] :as state} ext-open?]
+  (if (= ext-open? last-external)
     state
     (assoc state
            :sheet/open? (boolean ext-open?)

@@ -141,9 +141,9 @@
   (loop [rem entries rems [] adds [] out []]
     (if (empty? rem)
       (into out (pair-changes rems adds))
-      (let [e (first rem)
+      (let [{:diff/keys [type] :as e} (first rem)
             rest-e (rest rem)]
-        (case (:diff/type e)
+        (case type
           :same (recur rest-e [] []
                        (conj (into out (pair-changes rems adds))
                              {:left e :right e}))

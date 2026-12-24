@@ -46,7 +46,7 @@
    (when err-first
      [:div (style/slot-attrs slots :error nil
                              {:id (rg/error-id gid) :role "alert"})
-      (str (:error/message err-first))])])
+      (let [{:error/keys [message]} err-first] (str message))])])
 
 (defn- render-group-body
   [{:radio-group/keys [id errors valid?] :as st} norm-opts on-select on-key

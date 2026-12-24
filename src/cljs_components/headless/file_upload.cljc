@@ -151,7 +151,9 @@
   "Removes a file by :file/id from state."
   [state file-id]
   (update state :file-upload/files
-          (fn [fs] (vec (remove #(= file-id (:file/id %)) fs)))))
+          (fn [fs] (vec (remove (fn [{:file/keys [id]}]
+                                  (= file-id id))
+                                fs)))))
 
 (defn clear-errors
   "Clears validation errors and marks state valid."

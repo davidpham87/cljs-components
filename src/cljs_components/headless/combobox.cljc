@@ -83,16 +83,18 @@
 
 (defn- find-by-id
   [options opt-id]
-  (some #(when (= opt-id (:option/id %)) %) options))
+  (some (fn [{:option/keys [id] :as opt}] (when (= opt-id id) opt)) options))
 
 (defn- find-by-value
   [options value]
-  (some #(when (= value (:option/value %)) %) options))
+  (some (fn [{opt-val :option/value :as opt}]
+          (when (= value opt-val) opt))
+        options))
 
 (defn- selection-label
   [options value mode]
-  (if-let [opt (find-by-value options value)]
-    (:option/label opt)
+  (if-let [{:option/keys [label]} (find-by-value options value)]
+    label
     (if (and (= :free-solo mode) (some? value))
       (str value)
       "")))
@@ -108,15 +110,14 @@
        (str/blank? q) (vec (or options []))
        :else
        (let [needle (str/lower-case q)]
-         (vec (filter #(str/includes?
-                        (str/lower-case (str (:option/label %)))
-                        needle)
+         (vec (filter (fn [{:option/keys [label]}]
+                        (str/includes? (str/lower-case (str label)) needle))
                       (or options []))))))))
 
 (defn- ti-props
-  [props]
+  [{:combobox/keys [id] in-id :input/id :as props}]
   (assoc (or props {})
-         :input/id (or (:combobox/id props) (:input/id props) "cc-combobox")
+         :input/id (or id in-id "cc-combobox")
          :input/commit-on #{}))
 
 (defn init-state
@@ -160,9 +161,10 @@
   (ti/on-composition-start state))
 
 (defn- finish-draft-change
-  [{:input/keys [id] :combobox/keys [selection-mode] :as s1} raw options props]
+  [{:input/keys [id] :combobox/keys [selection-mode] :as s1}
+   raw options {:combobox/keys [filter-fn]}]
   (let [norm (normalize-options id options)
-        filt (filter-options norm raw (:combobox/filter-fn props))
+        filt (filter-options norm raw filter-fn)
         first-id (roving/first-enabled-id filt roving-opts)
         free? (= :free-solo selection-mode)
         s2 (cond-> (assoc s1 :combobox/open? true
@@ -175,8 +177,9 @@
 (defn on-input-change
   "Updates draft IME-safely, gating filtering/commit while composing."
   [state raw options props]
-  (let [{:keys [state]} (ti/on-change state raw (ti-props props))]
-    (if (:input/composing? state)
+  (let [{:keys [state] :as result} (ti/on-change state raw (ti-props props))
+        {:input/keys [composing?]} state]
+    (if composing?
       {:state state :effects []}
       (finish-draft-change state (or raw "") options props))))
 
@@ -206,8 +209,9 @@
       (let [base (dissoc state :input/pending-external
                          :input/pending-external? :input/pre-comp-draft)
             s0 (assoc base :input/composing? false)
-            {:keys [state]} (ti/on-change s0 raw-str (ti-props props))]
-        (finish-draft-change state (:input/draft state) options props)))))
+            {{:input/keys [draft] :as new-state} :state}
+            (ti/on-change s0 raw-str (ti-props props))]
+        (finish-draft-change new-state draft options props)))))
 
 (defn select-option
   "Selects an enabled option, sets draft to its label, and closes."
@@ -225,17 +229,15 @@
      :effects [[:fx/emit-select opt-val]]}))
 
 (defn- ime-key?
-  [state {:keys [is-composing? key-code]}]
-  (or (:input/composing? state)
-      is-composing?
-      (= 229 key-code)))
+  [{:input/keys [composing?]} {:keys [is-composing? key-code]}]
+  (or composing? is-composing? (= 229 key-code)))
 
 (defn- handle-enter
   [{:combobox/keys [active-id open? selection-mode]
     :input/keys [draft] :as state} filt]
-  (let [active (find-by-id filt active-id)]
+  (let [{:option/keys [disabled?] :as active} (find-by-id filt active-id)]
     (cond
-      (and open? active (not (:option/disabled? active)))
+      (and open? active (not disabled?))
       (update (select-option state active) :effects
               #(vec (cons [:fx/prevent-default] %)))
       (= :free-solo selection-mode)
@@ -259,7 +261,7 @@
 
 (defn clear
   "Clears draft and selected value, closes listbox, and focuses input."
-  [state]
+  [{:input/keys [id] :as state}]
   {:state (assoc state
                  :input/draft ""
                  :input/value nil
@@ -269,14 +271,13 @@
                  :combobox/open? false
                  :combobox/active-id nil)
    :effects [[:fx/emit-select nil]
-             [:fx/focus-input (:input/id state)]]})
+             [:fx/focus-input id]]})
 
 (defn- handle-escape
-  [state props]
+  [{:combobox/keys [open?] :as state} {:combobox/keys [clear-on-escape?]}]
   (cond
-    (:combobox/open? state)
-    {:state (close-listbox state) :effects [[:fx/prevent-default]]}
-    (:combobox/clear-on-escape? props) (clear state)
+    open? {:state (close-listbox state) :effects [[:fx/prevent-default]]}
+    clear-on-escape? (clear state)
     :else {:state state :effects []}))
 
 (defn- with-pd-flag
@@ -288,9 +289,9 @@
 (defn on-key-down
   "IME-safe keyboard handler for ArrowDown/Up, Home/End, Enter, Escape."
   [{:input/keys [id draft] :combobox/keys [open? active-id] :as state}
-   key-evt options props]
+   key-evt options {:combobox/keys [filter-fn] :as props}]
   (let [k (:key key-evt)
-        ffn (:combobox/filter-fn props)
+        ffn filter-fn
         norm (normalize-options id options)
         filt (filter-options norm draft ffn)]
     (with-pd-flag
@@ -316,10 +317,11 @@
 (defn on-blur
   "Blurs input, closes listbox, and enforces :strict draft revert."
   [state options props]
-  (let [{:keys [state]} (ti/on-blur state (ti-props props))
-        norm (normalize-options (:input/id state) options)
+  (let [{{:input/keys [id] :as blurred-state} :state}
+        (ti/on-blur state (ti-props props))
+        norm (normalize-options id options)
         {:combobox/keys [selection-mode selected-value]
-         :input/keys [draft] :as s1} (close-listbox state)]
+         :input/keys [draft] :as s1} (close-listbox blurred-state)]
     (if (= :free-solo selection-mode)
       {:state (assoc s1 :combobox/selected-value draft
                      :input/committed-value draft)

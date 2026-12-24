@@ -36,8 +36,8 @@
 
 (defn expanded?
   "Returns true when item-id is currently expanded."
-  [state item-id]
-  (contains? (:accordion/expanded state) item-id))
+  [{:accordion/keys [expanded]} item-id]
+  (contains? expanded item-id))
 
 (defn init-state
   "Constructs initial accordion state from props."
@@ -59,7 +59,9 @@
 
 (defn- disabled-item?
   [items item-id]
-  (boolean (some #(and (= item-id (:item/id %)) (:item/disabled? %)) items)))
+  (boolean (some (fn [{:item/keys [id disabled?]}]
+                   (and (= item-id id) disabled?))
+                 items)))
 
 (defn toggle-item
   "Toggles item-id respecting :multiple?, :collapsible?, and disabled flags."

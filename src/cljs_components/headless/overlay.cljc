@@ -61,11 +61,12 @@
   (let [n (count items)]
     (when (pos? n)
       (let [idx (or (first (keep-indexed
-                            (fn [i item]
-                              (when (= (:item/id item) cur-id) i))
+                            (fn [i {:item/keys [id]}]
+                              (when (= id cur-id) i))
                             items))
-                    0)]
-        (:item/id (nth items (mod (+ idx delta) n)))))))
+                    0)
+            {:item/keys [id]} (nth items (mod (+ idx delta) n))]
+        id))))
 
 (defn build-prev-next-ids
   "Returns {:prev-id :next-id} when items has 2+ entries, else nil."
@@ -85,11 +86,11 @@
 
 (defn build-pause-btn-attrs
   "Builds ARIA attrs for the overlay pause/resume toggle button."
-  [state]
-  (let [paused? (boolean (:overlay/paused? state))]
+  [{:overlay/keys [paused?]}]
+  (let [p? (boolean paused?)]
     {:type "button"
-     :aria-pressed paused?
-     :aria-label (if paused? "Resume" "Pause")}))
+     :aria-pressed p?
+     :aria-label (if p? "Resume" "Pause")}))
 
 (defn valid-state?
   "Validates state against OverlayState."

@@ -18,8 +18,8 @@
 
 (defn build-nav-attrs
   "Builds accessible <nav> attribute map for breadcrumb."
-  [props]
-  {:aria-label (or (:breadcrumb/aria-label props) "Breadcrumb")})
+  [{:breadcrumb/keys [aria-label]}]
+  {:aria-label (or aria-label "Breadcrumb")})
 
 (defn build-item-attrs
   "Builds attributes for the current/terminal breadcrumb item."

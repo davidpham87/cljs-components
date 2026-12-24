@@ -161,7 +161,7 @@
 
 (defn popover
   "Renders an accessible popover in Controlled or Re-frame mode."
-  [props & children]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props} & children]
+  (if rf-id
     [popover-reframe rf-id props children]
     [popover-local props children]))

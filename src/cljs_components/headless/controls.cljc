@@ -100,8 +100,8 @@
 
 (defn reset-params
   "Restores :controls/params back to :controls/defaults."
-  [state]
-  (assoc state :controls/params (:controls/defaults state)))
+  [{:controls/keys [defaults] :as state}]
+  (assoc state :controls/params defaults))
 
 (defn clamp-range-val
   "Clamps val into [min, max] from spec (defaulting to [0, 100])."
@@ -130,7 +130,7 @@
 
 (defn build-toggle-attrs
   "Builds accessible <input type=checkbox role=switch> attributes."
-  [input-id val spec]
+  [input-id val {:control/keys [disabled?]}]
   (let [checked? (boolean val)]
     {:id input-id
      :type "checkbox"
@@ -138,7 +138,7 @@
      :switch ""
      :checked checked?
      :aria-checked checked?
-     :disabled (boolean (:control/disabled? spec))}))
+     :disabled (boolean disabled?)}))
 
 (defn build-choice-btn-attrs
   "Builds toggle button attributes for a choice option."

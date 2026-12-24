@@ -70,8 +70,8 @@
 
 (defn validate-form
   "Validates all values against schema and stores errors map."
-  [state schema]
-  (assoc state :form/errors (validate-values schema (:form/values state))))
+  [{:form/keys [values] :as state} schema]
+  (assoc state :form/errors (validate-values schema values)))
 
 (defn set-field
   "Updates field value; revalidates if field is touched or form submitted."
@@ -91,8 +91,8 @@
 
 (defn reset-form
   "Resets values to initial (or new-initial) and clears status flags."
-  ([state]
-   (reset-form state (:form/initial state)))
+  ([{:form/keys [initial] :as state}]
+   (reset-form state initial))
   ([state new-initial]
    (let [init-m (or new-initial {})]
      (assoc state
@@ -112,14 +112,15 @@
   "Touches all keys, validates schema, and returns {:state :valid? :effects}."
   [{:form/keys [values initial] :as state} schema]
   (let [all-ks (set (concat (keys values) (keys initial) (schema-keys schema)))
-        s1 (-> state
-               (assoc :form/submitted? true)
-               (update :form/touched into all-ks)
-               (validate-form schema))
-        valid? (empty? (:form/errors s1))]
+        {:form/keys [errors values] :as s1}
+        (-> state
+            (assoc :form/submitted? true)
+            (update :form/touched into all-ks)
+            (validate-form schema))
+        valid? (empty? errors)]
     {:state s1
      :valid? valid?
-     :effects (if valid? [[:fx/submit (:form/values s1)]] [])}))
+     :effects (if valid? [[:fx/submit values]] [])}))
 
 (defn valid-state?
   "Validates a state map against FormState."

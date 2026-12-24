@@ -58,36 +58,35 @@
 
 (defn pop-batch
   "Returns {:batch vector :buffer updated-buf} taking up to n oldest items."
-  [buf n]
-  (let [items (:buffer/items buf)
-        take-n (min (count items) (max 0 (long n)))]
+  [{:buffer/keys [items] :as buf} n]
+  (let [take-n (min (count items) (max 0 (long n)))]
     {:batch (subvec items 0 take-n)
      :buffer (assoc buf :buffer/items (subvec items take-n))}))
 
 (defn drain
   "Removes and returns all queued items as {:batch vec :buffer empty-buf}."
-  [buf]
-  (pop-batch buf (count (:buffer/items buf))))
+  [{:buffer/keys [items] :as buf}]
+  (pop-batch buf (count items)))
 
 (defn peek-all
   "Returns queued items without modifying buf."
-  [buf]
-  (:buffer/items buf))
+  [{:buffer/keys [items]}]
+  items)
 
 (defn buffer-count
   "Returns current item count in buf."
-  [buf]
-  (count (:buffer/items buf)))
+  [{:buffer/keys [items]}]
+  (count items))
 
 (defn dropped-count
   "Returns cumulative number of overflow-dropped items."
-  [buf]
-  (:buffer/dropped buf))
+  [{:buffer/keys [dropped]}]
+  dropped)
 
 (defn coalesced-count
   "Returns cumulative number of key-coalesced item replacements."
-  [buf]
-  (or (:buffer/coalesced buf) 0))
+  [{:buffer/keys [coalesced]}]
+  (or coalesced 0))
 
 (defn empty-buffer?
   "Returns true when no items are queued."

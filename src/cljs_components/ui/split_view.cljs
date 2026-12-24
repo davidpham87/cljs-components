@@ -162,7 +162,7 @@
 
 (defn split-view
   "Renders an isolated two-pane split view (controlled, local, or :rf/id)."
-  [props left right]
-  (if-let [rf-id (:rf/id props)]
+  [{rf-id :rf/id :as props} left right]
+  (if rf-id
     [split-reframe rf-id props left right]
     [split-local props left right]))

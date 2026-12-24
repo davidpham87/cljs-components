@@ -73,8 +73,11 @@
   "Decodes a DOM option string back to its original Clojure value."
   [raw options]
   (let [norm (normalize-options options)
-        match (some #(when (= (:option/dom-value %) raw) %) norm)]
-    (if match (:option/value match) raw)))
+        {:option/keys [dom-value value] :as match}
+        (some (fn [{:option/keys [dom-value] :as opt}]
+                (when (= dom-value raw) opt))
+              norm)]
+    (if match value raw)))
 
 (defn helper-id
   "Deterministic DOM id for select helper hint."
@@ -128,8 +131,8 @@
 
 (defn reconcile-external
   "Syncs external :select/value updates into state."
-  [state ext-val]
-  (if (= ext-val (:select/last-external state))
+  [{:select/keys [last-external] :as state} ext-val]
+  (if (= ext-val last-external)
     state
     (assoc state
            :select/value ext-val

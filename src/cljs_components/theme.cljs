@@ -122,8 +122,8 @@
         (set-css-vars! root-style vars)))))
 
 (defn- theme-event-fx
-  [db theme-key persist? opts]
-  (let [skey (or (:theme/storage-key opts)
+  [db theme-key persist? {:theme/keys [storage-key] :as opts}]
+  (let [skey (or storage-key
                  @active-storage-key
                  default-storage-key)
         chosen (if (palettes/valid-theme-key? theme-key)

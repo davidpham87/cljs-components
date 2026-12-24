@@ -29,8 +29,8 @@
 
 (defn init-state
   "Constructs initial context menu state from open-map props."
-  [props]
-  (let [id (or (:context-menu/id props) (:menu/id props) "cc-context-menu")]
+  [{ctx-id :context-menu/id menu-id :menu/id :as props}]
+  (let [id (or ctx-id menu-id "cc-context-menu")]
     (merge (menu/init-state (assoc props :menu/id id))
            {:context-menu/x 0
             :context-menu/y 0})))
@@ -67,8 +67,8 @@
   (if (open-key? key-evt)
     (let [x (or (:x bounds) 16)
           y (or (:y bounds) 16)
-          s1 (open-at state items x y bounds)]
-      {:state s1 :focus-id (:menu/active-id s1) :prevent-default? true})
+          {:menu/keys [active-id] :as s1} (open-at state items x y bounds)]
+      {:state s1 :focus-id active-id :prevent-default? true})
     {:state state :prevent-default? false}))
 
 (defn on-menu-key-down

@@ -73,7 +73,7 @@
      (when err
        [:div (style/slot-attrs slots :error nil
                                {:id (ie/error-id id) :role "alert"})
-        (str (:error/message err))])]))
+        (let [{:error/keys [message]} err] (str message))])]))
 
 (defn- render-view-mode
   [slots {:inline-edit/keys [value] :as st} st-atom trigger-ref
