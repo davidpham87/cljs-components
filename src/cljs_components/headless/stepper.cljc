@@ -27,48 +27,45 @@
 
 (defn init-state
   "Constructs initial stepper state from open-map props."
-  [props]
-  (let [steps (vec (or (:stepper/steps props) []))
-        raw-idx (or (:stepper/current-idx props)
-                    (:stepper/default-idx props)
-                    0)]
-    {:stepper/id (or (:stepper/id props) "cc-stepper")
-     :stepper/current-idx (clamp-idx raw-idx (count steps))
-     :stepper/linear? (boolean (:stepper/linear? props))
-     :stepper/completed-ids (set (or (:stepper/completed-ids props) #{}))
-     :stepper/error-ids (set (or (:stepper/error-ids props) #{}))
-     :stepper/last-external (:stepper/current-idx props)}))
+  [{:stepper/keys [id steps current-idx default-idx linear?
+                   completed-ids error-ids]}]
+  (let [raw-idx (or current-idx default-idx 0)]
+    {:stepper/id (or id "cc-stepper")
+     :stepper/current-idx (clamp-idx raw-idx (count (vec (or steps []))))
+     :stepper/linear? (boolean linear?)
+     :stepper/completed-ids (set (or completed-ids #{}))
+     :stepper/error-ids (set (or error-ids #{}))
+     :stepper/last-external current-idx}))
 
 (defn step-has-error?
   "Returns true when step at idx is marked as errored."
-  [state step]
-  (boolean (or (:step/error? step)
-               (contains? (:stepper/error-ids state) (:step/id step)))))
+  [{:stepper/keys [error-ids]} {:step/keys [id error?]}]
+  (boolean (or error? (contains? error-ids id))))
 
 (defn step-status
   "Derives :error, :current, :completed, or :upcoming for step at idx."
-  [state step idx]
+  [{:stepper/keys [current-idx completed-ids] :as state} step idx]
   (cond
     (step-has-error? state step) :error
-    (= idx (:stepper/current-idx state)) :current
-    (or (contains? (:stepper/completed-ids state) (:step/id step))
-        (< idx (:stepper/current-idx state))) :completed
+    (= idx current-idx) :current
+    (or (contains? completed-ids (:step/id step))
+        (< idx current-idx)) :completed
     :else :upcoming))
 
 (defn can-go-to?
   "Pure guard checking if transition to target-idx is permitted."
-  [state steps target-idx]
-  (let [n (count steps)
-        cur (:stepper/current-idx state)]
+  [{:stepper/keys [current-idx linear? completed-ids] :as state}
+   steps target-idx]
+  (let [n (count steps)]
     (boolean
      (and (integer? target-idx)
           (<= 0 target-idx (dec n))
           (not (:step/disabled? (nth steps target-idx)))
-          (or (not (:stepper/linear? state))
-              (<= target-idx cur)
-              (and (= target-idx (inc cur))
-                   (not (step-has-error? state (nth steps cur))))
-              (contains? (:stepper/completed-ids state)
+          (or (not linear?)
+              (<= target-idx current-idx)
+              (and (= target-idx (inc current-idx))
+                   (not (step-has-error? state (nth steps current-idx))))
+              (contains? completed-ids
                          (:step/id (nth steps target-idx))))))))
 
 (defn can-advance?
@@ -86,10 +83,10 @@
   [state steps target-idx]
   (if (can-go-to? state steps target-idx)
     (let [cur (:stepper/current-idx state)
-          cur-id (:step/id (nth steps cur))]
+          cur-step (nth steps cur)]
       (cond-> (assoc state :stepper/current-idx target-idx)
-        (and (> target-idx cur) (not (step-has-error? state (nth steps cur))))
-        (update :stepper/completed-ids conj cur-id)))
+        (and (> target-idx cur) (not (step-has-error? state cur-step)))
+        (update :stepper/completed-ids conj (:step/id cur-step))))
     state))
 
 (defn go-next
@@ -123,12 +120,9 @@
 
 (defn build-root-attrs
   "Builds <nav> wrapper attributes for stepper."
-  [_state props]
-  (let [orient (if (= :vertical (:stepper/orientation props))
-                 "vertical"
-                 "horizontal")]
-    {:aria-label (or (:stepper/aria-label props) "Steps")
-     :data-orientation orient}))
+  [_state {:stepper/keys [orientation aria-label]}]
+  {:aria-label (or aria-label "Steps")
+   :data-orientation (if (= :vertical orientation) "vertical" "horizontal")})
 
 (defn build-step-attrs
   "Builds <li> attributes with aria-current=step on current item."

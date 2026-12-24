@@ -14,11 +14,11 @@
     (str (inc idx))))
 
 (defn- render-step
-  [slots st steps step idx on-go-to]
+  [slots st steps {:step/keys [id label description] :as step} idx on-go-to]
   (let [status (stp/step-status st step idx)
         ds {:data-state (name status)}
         last? (= idx (dec (count steps)))]
-    ^{:key (str (:step/id step))}
+    ^{:key (str id)}
     [:li (style/slot-attrs slots :step nil (stp/build-step-attrs st step idx))
      [:button (merge (style/slot-attrs slots :trigger nil
                                        (stp/build-trigger-attrs
@@ -27,26 +27,27 @@
       [:span (style/slot-attrs slots :indicator ds)
        (indicator-text status idx)]
       [:span (style/slot-attrs slots :content)
-       [:span (style/slot-attrs slots :title) (:step/label step)]
-       (when-let [desc (:step/description step)]
-         [:span (style/slot-attrs slots :description) desc])]]
+       [:span (style/slot-attrs slots :title) label]
+       (when description
+         [:span (style/slot-attrs slots :description) description])]]
      (when-not last?
        [:span (style/slot-attrs slots :connector ds {:aria-hidden "true"})])]))
 
 (defn- render-actions
-  [slots st steps props handlers]
-  (when (:stepper/show-actions? props)
+  [slots st steps {:stepper/keys [show-actions? prev-label next-label]}
+   {:keys [on-prev on-next]}]
+  (when show-actions?
     [:div (style/slot-attrs slots :actions)
      [:button (style/slot-attrs slots :prev-btn nil
                                 {:type "button"
                                  :disabled (not (stp/can-retreat? st steps))
-                                 :on-click (:on-prev handlers)})
-      (or (:stepper/prev-label props) "Back")]
+                                 :on-click on-prev})
+      (or prev-label "Back")]
      [:button (style/slot-attrs slots :next-btn nil
                                 {:type "button"
                                  :disabled (not (stp/can-advance? st steps))
-                                 :on-click (:on-next handlers)})
-      (or (:stepper/next-label props) "Next")]]))
+                                 :on-click on-next})
+      (or next-label "Next")]]))
 
 (defn- render-stepper
   [st steps props handlers]

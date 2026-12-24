@@ -38,13 +38,12 @@
 
 (defn init-state
   "Constructs initial sheet state from open-map props."
-  [props]
-  {:sheet/id (or (:sheet/id props) "cc-sheet")
-   :sheet/open? (boolean (or (:sheet/open? props)
-                             (:sheet/default-open? props)))
-   :sheet/side (normalize-side (:sheet/side props))
+  [{:sheet/keys [id open? default-open? side]}]
+  {:sheet/id (or id "cc-sheet")
+   :sheet/open? (boolean (or open? default-open?))
+   :sheet/side (normalize-side side)
    :sheet/return-value ""
-   :sheet/last-external (:sheet/open? props)})
+   :sheet/last-external open?})
 
 (defn open-sheet
   "Transitions sheet state to open and clears stale return value."
@@ -76,20 +75,17 @@
 
 (defn build-dialog-attrs
   "Builds native <dialog> attributes for a side/bottom sheet."
-  [state props]
-  (let [id (:sheet/id state)
-        cb (or (:sheet/closedby props) :any)
-        side (normalize-side (:sheet/side state))
-        has-title? (some? (:sheet/title props))
-        has-desc? (some? (:sheet/description props))]
+  [{:sheet/keys [id open? side]}
+   {:sheet/keys [closedby title description aria-label] s-role :sheet/role}]
+  (let [cb (or closedby :any)
+        has-title? (some? title)]
     (cond-> {:id id
-             :data-side (name side)
-             :data-state (if (:sheet/open? state) "open" "closed")}
-      (:sheet/role props) (assoc :role (name (:sheet/role props)))
+             :data-side (name (normalize-side side))
+             :data-state (if open? "open" "closed")}
+      s-role (assoc :role (name s-role))
       has-title? (assoc :aria-labelledby (title-id id))
-      (and (not has-title?) (:sheet/aria-label props))
-      (assoc :aria-label (:sheet/aria-label props))
-      has-desc? (assoc :aria-describedby (desc-id id))
+      (and (not has-title?) aria-label) (assoc :aria-label aria-label)
+      (some? description) (assoc :aria-describedby (desc-id id))
       (contains? valid-closedby cb) (assoc :closedby (name cb)))))
 
 (defn valid-state?

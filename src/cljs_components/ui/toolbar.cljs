@@ -12,20 +12,19 @@
       (when (fn? (.-focus el)) (.focus el)))))
 
 (defn- render-item
-  [slots st item on-action on-focus]
+  [slots st {:item/keys [id disabled? label] :as item} on-action on-focus]
   (if (tb/separator? item)
-    ^{:key (str "sep-" (:item/id item))}
+    ^{:key (str "sep-" id)}
     [:div (style/slot-attrs slots :separator nil
                             (tb/build-item-attrs st item))]
-    (let [iid (:item/id item)
-          dis? (boolean (:item/disabled? item))]
-      ^{:key (str iid)}
+    (let [dis? (boolean disabled?)]
+      ^{:key (str id)}
       [:button (merge (style/slot-attrs slots :item nil
                                         (tb/build-item-attrs st item))
-                      {:on-focus #(when-not dis? (on-focus iid))
+                      {:on-focus #(when-not dis? (on-focus id))
                        :on-click #(when (and (not dis?) on-action)
-                                    (on-action iid item))})
-       (:item/label item)])))
+                                    (on-action id item))})
+       label])))
 
 (defn toolbar
   "Renders an accessible roving-focus toolbar."

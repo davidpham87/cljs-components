@@ -35,22 +35,22 @@
     (.removeEventListener js/document "pointerdown" handler)))
 
 (defn- render-menu-item
-  [slots st item on-select on-activate]
+  [slots st {:item/keys [id disabled? label shortcut] :as item}
+   on-select on-activate]
   (if (menu/separator? item)
-    ^{:key (str "sep-" (:item/id item))}
+    ^{:key (str "sep-" id)}
     [:div (style/slot-attrs slots :separator nil
                             (menu/build-item-attrs st item))]
-    (let [iid (:item/id item)
-          dis? (boolean (:item/disabled? item))
+    (let [dis? (boolean disabled?)
           attrs (merge (style/slot-attrs slots :item nil
                                          (menu/build-item-attrs st item))
-                       {:on-mouse-enter #(when-not dis? (on-activate iid))
+                       {:on-mouse-enter #(when-not dis? (on-activate id))
                         :on-click #(when-not dis? (on-select item))})]
-      ^{:key (str iid)}
+      ^{:key (str id)}
       [:div attrs
-       [:span (style/slot-attrs slots :label) (:item/label item)]
-       (when-let [sc (:item/shortcut item)]
-         [:span (style/slot-attrs slots :shortcut) sc])])))
+       [:span (style/slot-attrs slots :label) label]
+       (when shortcut
+         [:span (style/slot-attrs slots :shortcut) shortcut])])))
 
 (defn- render-menu-dom
   [st items handlers props root-ref trigger-ref]

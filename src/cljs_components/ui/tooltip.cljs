@@ -62,17 +62,16 @@
   (detach-esc! esc-atom))
 
 (defn- root-attrs
-  [slots st props st-atom open-t close-t]
-  (let [open? (boolean (:tooltip/open? st))
-        ds {:data-state (if open? "open" "closed")
-            :data-placement (name (:tooltip/placement st))}]
+  [slots {:tooltip/keys [open? placement]} {:tooltip/keys [aria-label]}
+   st-atom open-t close-t]
+  (let [ds {:data-state (if (boolean open?) "open" "closed")
+            :data-placement (name placement)}]
     (merge (style/slot-attrs slots :root ds)
            {:on-key-down (fn [^js e]
                            (when (= "Escape" (.-key e))
                              (apply-step! st-atom open-t close-t
                                           (tip/on-escape @st-atom))))}
-           (when (:tooltip/aria-label props)
-             {:aria-label (:tooltip/aria-label props)}))))
+           (when aria-label {:aria-label aria-label}))))
 
 (defn- render-tooltip
   [st props st-atom open-t close-t children]

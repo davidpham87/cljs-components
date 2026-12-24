@@ -47,12 +47,11 @@
 
 (defn init-state
   "Constructs initial form controller state from open-map props."
-  [props]
-  (let [initial (or (:form/initial props) {})
-        vals-m (or (:form/values props) initial)]
-    {:form/id (or (:form/id props) "cc-form")
-     :form/values vals-m
-     :form/initial initial
+  [{:form/keys [id initial values]}]
+  (let [init-m (or initial {})]
+    {:form/id (or id "cc-form")
+     :form/values (or values init-m)
+     :form/initial init-m
      :form/touched #{}
      :form/errors {}
      :form/submitted? false
@@ -60,11 +59,9 @@
 
 (defn dirty-fields
   "Returns set of field keys whose current value differs from initial."
-  [state]
-  (let [vals-m (:form/values state)
-        init-m (:form/initial state)
-        all-ks (set (concat (keys vals-m) (keys init-m)))]
-    (set (filter #(not= (get vals-m %) (get init-m %)) all-ks))))
+  [{:form/keys [values initial]}]
+  (let [all-ks (set (concat (keys values) (keys initial)))]
+    (set (filter #(not= (get values %) (get initial %)) all-ks))))
 
 (defn dirty?
   "Returns true when any field differs from its initial value."
@@ -79,8 +76,9 @@
 (defn set-field
   "Updates field value; revalidates if field is touched or form submitted."
   [state field value schema]
-  (let [s1 (assoc-in state [:form/values field] value)]
-    (if (or (:form/submitted? s1) (contains? (:form/touched s1) field))
+  (let [{:form/keys [submitted? touched] :as s1}
+        (assoc-in state [:form/values field] value)]
+    (if (or submitted? (contains? touched field))
       (validate-form s1 schema)
       s1)))
 
@@ -112,10 +110,8 @@
 
 (defn submit-form
   "Touches all keys, validates schema, and returns {:state :valid? :effects}."
-  [state schema]
-  (let [all-ks (set (concat (keys (:form/values state))
-                            (keys (:form/initial state))
-                            (schema-keys schema)))
+  [{:form/keys [values initial] :as state} schema]
+  (let [all-ks (set (concat (keys values) (keys initial) (schema-keys schema)))
         s1 (-> state
                (assoc :form/submitted? true)
                (update :form/touched into all-ks)

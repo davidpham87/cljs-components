@@ -44,16 +44,15 @@
     (.removeEventListener js/document "keydown" handler)))
 
 (defn- render-item
-  [slots st item on-select]
-  (let [dis? (boolean (:item/disabled? item))
-        attrs (merge (style/slot-attrs slots :item nil
+  [slots st {:item/keys [id disabled? label shortcut] :as item} on-select]
+  (let [attrs (merge (style/slot-attrs slots :item nil
                                        (cmd/build-item-attrs st item))
-                     {:on-click #(when-not dis? (on-select item))})]
-    ^{:key (str (:item/id item))}
+                     {:on-click #(when-not (boolean disabled?)
+                                   (on-select item))})]
+    ^{:key (str id)}
     [:li attrs
-     [:span (style/slot-attrs slots :label) (:item/label item)]
-     (when-let [sc (:item/shortcut item)]
-       [:span (style/slot-attrs slots :shortcut) sc])]))
+     [:span (style/slot-attrs slots :label) label]
+     (when shortcut [:span (style/slot-attrs slots :shortcut) shortcut])]))
 
 (defn- render-groups
   [slots st groups props on-select]
@@ -82,14 +81,14 @@
          (.close (.-currentTarget e)))))})
 
 (defn- render-palette-dom
-  [st items handlers props input-ref pressed-out]
+  [{:command/keys [open? query recent-ids] :as st} items handlers props
+   input-ref pressed-out]
   (let [slots (style/resolve-slots props :command-palette st :dialog)
-        vis (cmd/filter-items items (:command/query st)
-                              (:command/recent-ids st))
+        vis (cmd/filter-items items query recent-ids)
         groups (cmd/group-items vis)
         d-attrs (merge (style/slot-attrs slots :dialog nil
                                          (cmd/build-dialog-attrs st props))
-                       {:ref #(sync-dialog! % (:command/open? st) input-ref)
+                       {:ref #(sync-dialog! % open? input-ref)
                         :on-close (:on-close handlers)}
                        (light-dismiss-attrs pressed-out))]
     [:dialog d-attrs

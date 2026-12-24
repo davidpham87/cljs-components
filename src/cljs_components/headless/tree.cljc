@@ -37,14 +37,15 @@
     (str tree-id "-node-" s)))
 
 (defn- make-row
-  [node level parent-id idx sz expanded-set]
-  (let [kids (vec (or (:node/children node) []))
+  [{:node/keys [id children disabled?] :as node}
+   level parent-id idx sz expanded-set]
+  (let [kids (vec (or children []))
         branch? (boolean (seq kids))]
-    {:node node :node/id (:node/id node)
-     :node/disabled? (boolean (:node/disabled? node))
+    {:node node :node/id id
+     :node/disabled? (boolean disabled?)
      :level level :parent-id parent-id
      :has-children? branch?
-     :expanded? (and branch? (contains? expanded-set (:node/id node)))
+     :expanded? (and branch? (contains? expanded-set id))
      :pos-in-set (inc idx) :set-size sz}))
 
 (defn- flatten-level
@@ -84,17 +85,17 @@
 
 (defn init-state
   "Constructs initial tree state from open-map props."
-  [props]
-  (let [exp (set (or (:tree/default-expanded props) (:tree/expanded props) #{}))
-        sel (set (or (:tree/default-selected props) (:tree/selected props) #{}))
-        rows (flatten-visible (:tree/nodes props) exp)
-        first-id (or (:tree/active-id props)
-                     (roving/first-enabled-id rows roving-opts))]
-    {:tree/id (or (:tree/id props) "cc-tree")
+  [{:tree/keys [id default-expanded expanded default-selected selected
+                nodes active-id multi?]}]
+  (let [exp (set (or default-expanded expanded #{}))
+        sel (set (or default-selected selected #{}))
+        rows (flatten-visible nodes exp)
+        first-id (or active-id (roving/first-enabled-id rows roving-opts))]
+    {:tree/id (or id "cc-tree")
      :tree/expanded exp
      :tree/selected sel
      :tree/active-id first-id
-     :tree/multi? (boolean (:tree/multi? props))}))
+     :tree/multi? (boolean multi?)}))
 
 (defn expand-node
   "Adds node-id to expanded set."
@@ -121,73 +122,69 @@
 
 (defn select-node
   "Selects an enabled node (single or multi toggle)."
-  [state nodes node-id]
-  (let [rows (flatten-visible nodes (:tree/expanded state))
+  [{:tree/keys [expanded multi? selected] :as state} nodes node-id]
+  (let [rows (flatten-visible nodes expanded)
         row (find-row rows node-id)]
     (if (or (nil? row) (:node/disabled? row))
       state
-      (let [sel (if (:tree/multi? state)
-                  (if (contains? (:tree/selected state) node-id)
-                    (disj (:tree/selected state) node-id)
-                    (conj (:tree/selected state) node-id))
+      (let [sel (if multi?
+                  (if (contains? selected node-id)
+                    (disj selected node-id)
+                    (conj selected node-id))
                   #{node-id})]
         (assoc state :tree/selected sel :tree/active-id node-id)))))
 
 (defn- handle-arrow-right
-  [state rows cur]
+  [state rows {:keys [has-children? expanded?] nid :node/id :as cur}]
   (cond
     (nil? cur) {:state state :focus-id nil :prevent-default? false}
-    (and (:has-children? cur) (not (:expanded? cur)))
-    {:state (expand-node state (:node/id cur))
-     :focus-id (:node/id cur) :prevent-default? true}
-    (and (:has-children? cur) (:expanded? cur))
-    (let [kids (filter #(= (:node/id cur) (:parent-id %)) rows)
+    (and has-children? (not expanded?))
+    {:state (expand-node state nid) :focus-id nid :prevent-default? true}
+    (and has-children? expanded?)
+    (let [kids (filter #(= nid (:parent-id %)) rows)
           nxt (roving/first-enabled-id (vec kids) roving-opts)]
       {:state (cond-> state nxt (assoc :tree/active-id nxt))
        :focus-id nxt :prevent-default? true})
     :else {:state state :focus-id nil :prevent-default? false}))
 
 (defn- handle-arrow-left
-  [state rows cur]
+  [state rows {:keys [has-children? expanded? parent-id] nid :node/id :as cur}]
   (cond
     (nil? cur) {:state state :focus-id nil :prevent-default? false}
-    (and (:has-children? cur) (:expanded? cur))
-    {:state (collapse-node state (:node/id cur))
-     :focus-id (:node/id cur) :prevent-default? true}
-    (some? (:parent-id cur))
-    (let [pid (:parent-id cur)
-          prow (find-row rows pid)]
-      {:state (assoc state :tree/active-id pid)
-       :focus-id (when prow pid) :prevent-default? true})
+    (and has-children? expanded?)
+    {:state (collapse-node state nid) :focus-id nid :prevent-default? true}
+    (some? parent-id)
+    (let [prow (find-row rows parent-id)]
+      {:state (assoc state :tree/active-id parent-id)
+       :focus-id (when prow parent-id) :prevent-default? true})
     :else {:state state :focus-id nil :prevent-default? false}))
 
 (defn on-key-down
   "Pure WAI-ARIA tree keyboard handler."
-  [state nodes key-name]
-  (let [rows (flatten-visible nodes (:tree/expanded state))
-        aid (:tree/active-id state)
-        cur (find-row rows aid)]
+  [{:tree/keys [expanded active-id] :as state} nodes key-name]
+  (let [rows (flatten-visible nodes expanded)
+        cur (find-row rows active-id)]
     (cond
       (#{"ArrowDown" "ArrowUp" "Home" "End"} key-name)
-      (let [nxt (roving/move rows aid key-name roving-opts)]
+      (let [nxt (roving/move rows active-id key-name roving-opts)]
         {:state (cond-> state nxt (assoc :tree/active-id nxt))
          :focus-id nxt :prevent-default? true})
       (= "ArrowRight" key-name) (handle-arrow-right state rows cur)
       (= "ArrowLeft" key-name) (handle-arrow-left state rows cur)
       (#{"Enter" " "} key-name)
-      {:state (select-node state nodes aid) :focus-id aid
-       :prevent-default? true :selected-id aid}
+      {:state (select-node state nodes active-id) :focus-id active-id
+       :prevent-default? true :selected-id active-id}
       (= "*" key-name)
-      {:state (expand-siblings state nodes aid) :focus-id aid
+      {:state (expand-siblings state nodes active-id) :focus-id active-id
        :prevent-default? true}
       :else {:state state :focus-id nil :prevent-default? false})))
 
 (defn build-tree-attrs
   "Builds WAI-ARIA role=tree root container attributes."
-  [state props]
+  [{:tree/keys [multi?]} {:tree/keys [aria-label]}]
   (cond-> {:role "tree"
-           :aria-label (or (:tree/aria-label props) "Tree view")}
-    (:tree/multi? state) (assoc :aria-multiselectable "true")))
+           :aria-label (or aria-label "Tree view")}
+    multi? (assoc :aria-multiselectable "true")))
 
 (defn- item-data-state
   [dis? sel? active?]
@@ -195,21 +192,21 @@
 
 (defn build-item-attrs
   "Builds WAI-ARIA role=treeitem attributes for a flattened row."
-  [state row]
-  (let [nid (:node/id row)
-        dis? (:node/disabled? row)
-        sel? (contains? (:tree/selected state) nid)
-        active? (= nid (:tree/active-id state))]
-    (cond-> {:id (item-dom-id (:tree/id state) nid)
+  [{:tree/keys [id selected active-id]}
+   {:keys [level pos-in-set set-size has-children? expanded?]
+    nid :node/id dis? :node/disabled?}]
+  (let [sel? (contains? selected nid)
+        active? (= nid active-id)]
+    (cond-> {:id (item-dom-id id nid)
              :role "treeitem"
-             :aria-level (:level row)
-             :aria-posinset (:pos-in-set row)
-             :aria-setsize (:set-size row)
+             :aria-level level
+             :aria-posinset pos-in-set
+             :aria-setsize set-size
              :aria-selected (boolean sel?)
              :tab-index (if (and active? (not dis?)) 0 -1)
-             :data-level (str (:level row))
+             :data-level (str level)
              :data-state (item-data-state dis? sel? active?)}
-      (:has-children? row) (assoc :aria-expanded (boolean (:expanded? row)))
+      has-children? (assoc :aria-expanded (boolean expanded?))
       dis? (assoc :aria-disabled "true"))))
 
 (defn valid-state?

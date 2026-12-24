@@ -59,15 +59,13 @@
 (defn- normalize-one
   [base-id idx opt]
   (if (map? opt)
-    (let [v (if (contains? opt :option/value)
-              (:option/value opt)
-              (:value opt))
-          lbl (or (:option/label opt)
-                  (:label opt)
-                  (if (keyword? v) (name v) (str v)))
-          dis? (boolean (or (:option/disabled? opt) (:disabled opt)))]
-      (merge opt
-             {:option/id (or (:option/id opt) (option-dom-id base-id idx))
+    (let [{:option/keys [id label disabled?] opt-val :option/value
+           :keys [value disabled] raw-lbl :label :as opt-m} opt
+          v (if (contains? opt-m :option/value) opt-val value)
+          lbl (or label raw-lbl (if (keyword? v) (name v) (str v)))
+          dis? (boolean (or disabled? disabled))]
+      (merge opt-m
+             {:option/id (or id (option-dom-id base-id idx))
               :option/value v
               :option/label (str lbl)
               :option/disabled? dis?}))
@@ -123,30 +121,29 @@
 
 (defn init-state
   "Constructs initial combobox state composing headless.text-input."
-  [props]
-  (let [mode (if (= :free-solo (:combobox/selection-mode props))
-               :free-solo :strict)
-        id (or (:combobox/id props) (:input/id props) "cc-combobox")
-        opts (normalize-options id (:combobox/options props))
-        sel-val (if (contains? props :combobox/value)
-                  (:combobox/value props)
-                  (:combobox/default-value props))
+  [{:combobox/keys [id selection-mode options value default-value
+                    default-open?]
+    in-id :input/id :as props}]
+  (let [mode (if (= :free-solo selection-mode) :free-solo :strict)
+        cid (or id in-id "cc-combobox")
+        opts (normalize-options cid options)
+        sel-val (if (contains? props :combobox/value) value default-value)
         draft (selection-label opts sel-val mode)
         base (ti/init-state (assoc (ti-props props)
-                                   :input/id id :input/value draft))]
-    (merge base {:combobox/open? (boolean (:combobox/default-open? props))
+                                   :input/id cid :input/value draft))]
+    (merge base {:combobox/open? (boolean default-open?)
                  :combobox/active-id nil
                  :combobox/selection-mode mode
                  :combobox/selected-value sel-val
-                 :combobox/last-external (:combobox/value props)})))
+                 :combobox/last-external value})))
 
 (defn open-listbox
   "Opens the listbox and highlights the first enabled filtered option."
   ([state options]
    (open-listbox state options :first nil))
-  ([state options pos filter-fn]
-   (let [norm (normalize-options (:input/id state) options)
-         filt (filter-options norm (:input/draft state) filter-fn)
+  ([{:input/keys [id draft] :as state} options pos filter-fn]
+   (let [norm (normalize-options id options)
+         filt (filter-options norm draft filter-fn)
          target (if (= :last pos)
                   (roving/last-enabled-id filt roving-opts)
                   (roving/first-enabled-id filt roving-opts))]
@@ -163,11 +160,11 @@
   (ti/on-composition-start state))
 
 (defn- finish-draft-change
-  [s1 raw options props]
-  (let [norm (normalize-options (:input/id s1) options)
+  [{:input/keys [id] :combobox/keys [selection-mode] :as s1} raw options props]
+  (let [norm (normalize-options id options)
         filt (filter-options norm raw (:combobox/filter-fn props))
         first-id (roving/first-enabled-id filt roving-opts)
-        free? (= :free-solo (:combobox/selection-mode s1))
+        free? (= :free-solo selection-mode)
         s2 (cond-> (assoc s1 :combobox/open? true
                           :combobox/active-id first-id)
              free? (assoc :combobox/selected-value raw
@@ -184,9 +181,9 @@
       (finish-draft-change state (or raw "") options props))))
 
 (defn- apply-external
-  [state ext-val options]
-  (let [norm (normalize-options (:input/id state) options)
-        lbl (selection-label norm ext-val (:combobox/selection-mode state))]
+  [{:input/keys [id] :combobox/keys [selection-mode] :as state} ext-val options]
+  (let [norm (normalize-options id options)
+        lbl (selection-label norm ext-val selection-mode)]
     (-> state
         (dissoc :input/pending-external :input/pending-external?
                 :input/pre-comp-draft)
@@ -200,14 +197,12 @@
 
 (defn on-composition-end
   "Completes IME composition, applying stashed external value if unchanged."
-  [state raw options props]
+  [{:input/keys [pre-comp-draft pending-external? pending-external dirty?]
+    :as state} raw options props]
   (let [raw-str (or raw "")
-        pre (:input/pre-comp-draft state)
-        pending? (:input/pending-external? state)
-        ext (:input/pending-external state)
-        unchanged? (or (str/blank? raw-str) (= raw-str pre))]
-    (if (and pending? (not (:input/dirty? state)) unchanged?)
-      {:state (apply-external state ext options) :effects []}
+        unchanged? (or (str/blank? raw-str) (= raw-str pre-comp-draft))]
+    (if (and pending-external? (not dirty?) unchanged?)
+      {:state (apply-external state pending-external options) :effects []}
       (let [base (dissoc state :input/pending-external
                          :input/pending-external? :input/pre-comp-draft)
             s0 (assoc base :input/composing? false)
@@ -216,49 +211,46 @@
 
 (defn select-option
   "Selects an enabled option, sets draft to its label, and closes."
-  [state opt]
-  (if (or (nil? opt) (:option/disabled? opt))
+  [state {:option/keys [disabled? label] opt-val :option/value :as opt}]
+  (if (or (nil? opt) disabled?)
     {:state state :effects []}
-    (let [val (:option/value opt)
-          lbl (:option/label opt)]
-      {:state (assoc state
-                     :input/draft lbl
-                     :input/value val
-                     :input/committed-value val
-                     :input/dirty? false
-                     :combobox/selected-value val
-                     :combobox/open? false
-                     :combobox/active-id nil)
-       :effects [[:fx/emit-select val]]})))
+    {:state (assoc state
+                   :input/draft label
+                   :input/value opt-val
+                   :input/committed-value opt-val
+                   :input/dirty? false
+                   :combobox/selected-value opt-val
+                   :combobox/open? false
+                   :combobox/active-id nil)
+     :effects [[:fx/emit-select opt-val]]}))
 
 (defn- ime-key?
-  [state key-evt]
+  [state {:keys [is-composing? key-code]}]
   (or (:input/composing? state)
-      (:is-composing? key-evt)
-      (= 229 (:key-code key-evt))))
+      is-composing?
+      (= 229 key-code)))
 
 (defn- handle-enter
-  [state filt]
-  (let [active (find-by-id filt (:combobox/active-id state))]
+  [{:combobox/keys [active-id open? selection-mode]
+    :input/keys [draft] :as state} filt]
+  (let [active (find-by-id filt active-id)]
     (cond
-      (and (:combobox/open? state) active (not (:option/disabled? active)))
+      (and open? active (not (:option/disabled? active)))
       (update (select-option state active) :effects
               #(vec (cons [:fx/prevent-default] %)))
-      (= :free-solo (:combobox/selection-mode state))
-      (let [d (:input/draft state)]
-        {:state (assoc state
-                       :combobox/selected-value d
-                       :input/committed-value d
-                       :combobox/open? false
-                       :combobox/active-id nil)
-         :effects [[:fx/prevent-default] [:fx/emit-select d]]})
+      (= :free-solo selection-mode)
+      {:state (assoc state
+                     :combobox/selected-value draft
+                     :input/committed-value draft
+                     :combobox/open? false
+                     :combobox/active-id nil)
+       :effects [[:fx/prevent-default] [:fx/emit-select draft]]}
       :else {:state state :effects []})))
 
 (defn- handle-arrow
-  [state key-name options filter-fn filt]
-  (if (:combobox/open? state)
-    (let [nxt (roving/move filt (:combobox/active-id state)
-                           key-name roving-opts)]
+  [{:combobox/keys [open? active-id] :as state} key-name options filter-fn filt]
+  (if open?
+    (let [nxt (roving/move filt active-id key-name roving-opts)]
       {:state (assoc state :combobox/active-id nxt)
        :effects [[:fx/prevent-default]]})
     (let [pos (if (= "ArrowUp" key-name) :last :first)]
@@ -295,19 +287,19 @@
 
 (defn on-key-down
   "IME-safe keyboard handler for ArrowDown/Up, Home/End, Enter, Escape."
-  [state key-evt options props]
+  [{:input/keys [id draft] :combobox/keys [open? active-id] :as state}
+   key-evt options props]
   (let [k (:key key-evt)
         ffn (:combobox/filter-fn props)
-        norm (normalize-options (:input/id state) options)
-        filt (filter-options norm (:input/draft state) ffn)]
+        norm (normalize-options id options)
+        filt (filter-options norm draft ffn)]
     (with-pd-flag
       (cond
         (ime-key? state key-evt) {:state state :effects []}
         (#{"ArrowDown" "ArrowUp"} k) (handle-arrow state k options ffn filt)
-        (and (:combobox/open? state) (#{"Home" "End"} k))
+        (and open? (#{"Home" "End"} k))
         {:state (assoc state :combobox/active-id
-                       (roving/move filt (:combobox/active-id state)
-                                    k roving-opts))
+                       (roving/move filt active-id k roving-opts))
          :effects [[:fx/prevent-default]]}
         (= "Enter" k) (handle-enter state filt)
         (= "Escape" k) (handle-escape state props)
@@ -315,10 +307,10 @@
 
 (defn on-focus
   "Marks input focused and optionally opens listbox on focus."
-  [state options props]
+  [state options {:combobox/keys [open-on-focus? filter-fn]}]
   (let [s1 (ti/on-focus state)]
-    (if (:combobox/open-on-focus? props)
-      (open-listbox s1 options :first (:combobox/filter-fn props))
+    (if open-on-focus?
+      (open-listbox s1 options :first filter-fn)
       s1)))
 
 (defn on-blur
@@ -326,22 +318,23 @@
   [state options props]
   (let [{:keys [state]} (ti/on-blur state (ti-props props))
         norm (normalize-options (:input/id state) options)
-        s1 (close-listbox state)]
-    (if (= :free-solo (:combobox/selection-mode s1))
-      (let [d (:input/draft s1)]
-        {:state (assoc s1 :combobox/selected-value d
-                       :input/committed-value d)
-         :effects [[:fx/emit-select d]]})
-      (let [lbl (selection-label norm (:combobox/selected-value s1) :strict)]
+        {:combobox/keys [selection-mode selected-value]
+         :input/keys [draft] :as s1} (close-listbox state)]
+    (if (= :free-solo selection-mode)
+      {:state (assoc s1 :combobox/selected-value draft
+                     :input/committed-value draft)
+       :effects [[:fx/emit-select draft]]}
+      (let [lbl (selection-label norm selected-value :strict)]
         {:state (assoc s1 :input/draft lbl :input/dirty? false)
          :effects []}))))
 
 (defn reconcile-external
   "Syncs controlled :combobox/value; stashes pending update during IME."
-  [state ext-val options]
+  [{:combobox/keys [last-external] :input/keys [composing?] :as state}
+   ext-val options]
   (cond
-    (= ext-val (:combobox/last-external state)) state
-    (:input/composing? state)
+    (= ext-val last-external) state
+    composing?
     (assoc state
            :combobox/last-external ext-val
            :input/pending-external ext-val
@@ -350,55 +343,48 @@
     (apply-external state ext-val options)))
 
 (defn- optional-input-attrs
-  [state props]
-  (let [id (:input/id state)
-        open? (boolean (:combobox/open? state))
-        active (:combobox/active-id state)
-        valid? (:input/valid? state)]
-    (cond-> {}
-      (and open? active) (assoc :aria-activedescendant active)
-      (:combobox/placeholder props)
-      (assoc :placeholder (:combobox/placeholder props))
-      (:combobox/aria-label props)
-      (assoc :aria-label (:combobox/aria-label props))
-      (and (not valid?) (seq (:input/errors state)))
-      (assoc :aria-describedby (error-id id)))))
+  [{:input/keys [id valid? errors] :combobox/keys [open? active-id]}
+   {:combobox/keys [placeholder aria-label]}]
+  (cond-> {}
+    (and (boolean open?) active-id) (assoc :aria-activedescendant active-id)
+    placeholder (assoc :placeholder placeholder)
+    aria-label (assoc :aria-label aria-label)
+    (and (not valid?) (seq errors)) (assoc :aria-describedby (error-id id))))
 
 (defn build-input-attrs
   "Builds WAI-ARIA role=combobox attributes linked to listbox popup."
-  [state props]
-  (let [id (:input/id state)
-        open? (boolean (:combobox/open? state))
-        base {:id id
+  [{:input/keys [id draft valid?] :combobox/keys [open?] :as state}
+   {:combobox/keys [disabled?] :as props}]
+  (let [base {:id id
               :type "text"
               :role "combobox"
               :aria-autocomplete "list"
-              :aria-expanded open?
+              :aria-expanded (boolean open?)
               :aria-controls (listbox-id id)
-              :value (:input/draft state)
+              :value draft
               :autoComplete "off"
-              :aria-invalid (if (:input/valid? state) "false" "true")
-              :disabled (boolean (:combobox/disabled? props))}]
+              :aria-invalid (if valid? "false" "true")
+              :disabled (boolean disabled?)}]
     (merge base (optional-input-attrs state props))))
 
 (defn build-listbox-attrs
   "Builds WAI-ARIA role=listbox popup attributes."
-  [state props]
-  (let [id (:input/id state)
-        open? (boolean (:combobox/open? state))]
+  [{:input/keys [id] :combobox/keys [open?]} {:combobox/keys [label]}]
+  (let [is-open? (boolean open?)]
     (cond-> {:id (listbox-id id)
              :role "listbox"
-             :data-state (if open? "open" "closed")}
-      (not open?) (assoc :hidden true)
-      (:combobox/label props) (assoc :aria-labelledby (label-id id)))))
+             :data-state (if is-open? "open" "closed")}
+      (not is-open?) (assoc :hidden true)
+      label (assoc :aria-labelledby (label-id id)))))
 
 (defn build-option-attrs
   "Builds WAI-ARIA role=option attributes."
-  [state opt]
-  (let [dis? (boolean (:option/disabled? opt))
-        active? (= (:option/id opt) (:combobox/active-id state))
-        sel? (= (:option/value opt) (:combobox/selected-value state))]
-    (cond-> {:id (:option/id opt)
+  [{:combobox/keys [active-id selected-value]}
+   {:option/keys [id disabled?] opt-val :option/value}]
+  (let [dis? (boolean disabled?)
+        active? (= id active-id)
+        sel? (= opt-val selected-value)]
+    (cond-> {:id id
              :role "option"
              :aria-selected (boolean sel?)
              :data-state (cond dis? "disabled"

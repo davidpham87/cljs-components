@@ -84,34 +84,34 @@
                              (cb/select-option @st-atom %))})
 
 (defn- render-option
-  [slots st opt on-select]
-  (let [dis? (boolean (:option/disabled? opt))
-        attrs (merge (style/slot-attrs slots :option nil
+  [slots st {:option/keys [id disabled? label] :as opt} on-select]
+  (let [attrs (merge (style/slot-attrs slots :option nil
                                        (cb/build-option-attrs st opt))
                      {:on-mouse-down #(.preventDefault %)
-                      :on-click #(when-not dis? (on-select opt))})]
-    ^{:key (:option/id opt)}
-    [:li attrs (:option/label opt)]))
+                      :on-click #(when-not (boolean disabled?)
+                                   (on-select opt))})]
+    ^{:key id}
+    [:li attrs label]))
 
 (defn- control-buttons
-  [slots st props handlers]
+  [slots {:input/keys [draft] :combobox/keys [open?]}
+   {:combobox/keys [clearable? disabled?]} {:keys [on-clear on-toggle]}]
   [:<>
-   (when (and (:combobox/clearable? props) (seq (:input/draft st))
-              (not (:combobox/disabled? props)))
+   (when (and clearable? (seq draft) (not disabled?))
      [:button (style/slot-attrs slots :clear-btn nil
                                 {:type "button"
                                  :aria-label "Clear selection"
                                  :on-mouse-down #(.preventDefault %)
-                                 :on-click (:on-clear handlers)})
+                                 :on-click on-clear})
       "×"])
    [:button (style/slot-attrs slots :toggle-btn nil
                               {:type "button"
                                :tab-index -1
                                :aria-label "Toggle options"
-                               :aria-expanded (boolean (:combobox/open? st))
-                               :disabled (boolean (:combobox/disabled? props))
+                               :aria-expanded (boolean open?)
+                               :disabled (boolean disabled?)
                                :on-mouse-down #(.preventDefault %)
-                               :on-click (:on-toggle handlers)})
+                               :on-click on-toggle})
     "▾"]])
 
 (defn- render-control
@@ -138,25 +138,23 @@
       (or (:combobox/empty-text props) "No matching options")])])
 
 (defn- render-combobox
-  [st options props handlers]
+  [{:input/keys [id draft valid? errors] :combobox/keys [open?] :as st}
+   options {:combobox/keys [filter-fn label] :as props} handlers]
   (let [slots (style/resolve-slots props :combobox st)
-        norm (cb/normalize-options (:input/id st) options)
-        filt (cb/filter-options norm (:input/draft st)
-                                (:combobox/filter-fn props))
-        ds {:data-state (if (:combobox/open? st) "open" "closed")}]
+        norm (cb/normalize-options id options)
+        filt (cb/filter-options norm draft filter-fn)
+        ds {:data-state (if open? "open" "closed")}]
     [:div (style/slot-attrs slots :root ds)
-     (when-let [lbl (:combobox/label props)]
+     (when label
        [:label (style/slot-attrs slots :label nil
-                                 {:id (cb/label-id (:input/id st))
-                                  :for (:input/id st)})
-        lbl])
+                                 {:id (cb/label-id id) :for id})
+        label])
      (render-control slots st props handlers)
      (render-listbox slots st props filt (:on-select handlers))
-     (when (and (not (:input/valid? st)) (seq (:input/errors st)))
+     (when (and (not valid?) (seq errors))
        [:div (style/slot-attrs slots :error nil
-                               {:id (cb/error-id (:input/id st))
-                                :role "alert"})
-        (str (:error/message (first (:input/errors st))))])]))
+                               {:id (cb/error-id id) :role "alert"})
+        (str (:error/message (first errors)))])]))
 
 (defn- combobox-reframe
   [rf-id options props]

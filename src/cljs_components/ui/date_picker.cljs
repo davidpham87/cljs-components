@@ -14,91 +14,90 @@
                     :day (.getDate d)})))
 
 (defn- format-display
-  [state props]
-  (let [v (:date-picker/value state)
-        ph (or (:date-picker/placeholder props) "Select date")]
-    (cond
-      (string? v) v
-      (and (map? v) (:start v) (:end v)) (str (:start v) " – " (:end v))
-      (and (map? v) (:start v)) (str (:start v) " – …")
-      :else ph)))
+  [{:date-picker/keys [value]} {:date-picker/keys [placeholder]}]
+  (cond
+    (string? value) value
+    (and (map? value) (:start value) (:end value))
+    (str (:start value) " – " (:end value))
+    (and (map? value) (:start value)) (str (:start value) " – …")
+    :else (or placeholder "Select date")))
 
 (defn- render-header
-  [slots st handlers]
+  [slots {:date-picker/keys [view-year view-month]} {:keys [on-prev on-next]}]
   [:div (style/slot-attrs slots :header)
    [:button (style/slot-attrs slots :nav-btn nil
                               {:type "button" :aria-label "Previous month"
-                               :on-click (:on-prev handlers)}) "‹"]
+                               :on-click on-prev}) "‹"]
    [:span (style/slot-attrs slots :month-label)
-    (dp/month-label (:date-picker/view-year st) (:date-picker/view-month st))]
+    (dp/month-label view-year view-month)]
    [:button (style/slot-attrs slots :nav-btn nil
                               {:type "button" :aria-label "Next month"
-                               :on-click (:on-next handlers)}) "›"]])
+                               :on-click on-next}) "›"]])
 
 (defn- render-week
   [slots st props wi wk on-select]
   ^{:key wi}
   [:div (style/slot-attrs slots :week nil {:role "row"})
-   (for [cell wk]
-     ^{:key (:iso cell)}
+   (for [{:keys [iso date] :as cell} wk]
+     ^{:key iso}
      [:button (merge (style/slot-attrs slots :day nil
                                        (dp/build-day-attrs st cell props))
-                     {:on-click #(on-select (:iso cell))})
-      (:day (:date cell))])])
+                     {:on-click #(on-select iso)})
+      (:day date)])])
 
 (defn- render-grid
-  [slots st props handlers]
-  (let [ws (:date-picker/week-start st)
-        cells (dp/calendar-grid (:date-picker/view-year st)
-                                (:date-picker/view-month st) ws)]
+  [slots {:date-picker/keys [id week-start view-year view-month] :as st}
+   props {:keys [on-key-down on-select]}]
+  (let [cells (dp/calendar-grid view-year view-month week-start)]
     [:div (merge (style/slot-attrs slots :grid nil
-                                   {:id (dp/grid-id (:date-picker/id st))
-                                    :role "grid"})
-                 {:on-key-down (:on-key-down handlers)})
+                                   {:id (dp/grid-id id) :role "grid"})
+                 {:on-key-down on-key-down})
      [:div {:role "row"}
-      (for [h (dp/weekday-headers ws)]
+      (for [h (dp/weekday-headers week-start)]
         ^{:key h}
         [:span (style/slot-attrs slots :weekday nil {:role "columnheader"}) h])]
-     (map-indexed #(render-week slots st props %1 %2 (:on-select handlers))
+     (map-indexed #(render-week slots st props %1 %2 on-select)
                   (partition 7 cells))]))
 
 (defn- render-footer
-  [slots handlers]
+  [slots {:keys [on-select on-clear]}]
   [:div (style/slot-attrs slots :footer)
    [:button (style/slot-attrs slots :today-btn nil
                               {:type "button"
-                               :on-click #((:on-select handlers) (today-iso))})
+                               :on-click #(on-select (today-iso))})
     "Today"]
    [:button (style/slot-attrs slots :clear-btn nil
                               {:type "button"
-                               :on-click (:on-clear handlers)})
+                               :on-click on-clear})
     "Clear"]])
 
 (defn- render-trigger
-  [slots st props open? trig-ref on-toggle]
+  [slots {:date-picker/keys [id] :as st} props open? trig-ref on-toggle]
   [:button (merge (style/slot-attrs
                    slots :trigger nil
-                   {:id (dp/trigger-id (:date-picker/id st))
+                   {:id (dp/trigger-id id)
                     :type "button"
                     :aria-expanded open?
                     :aria-haspopup "dialog"
-                    :aria-controls (dp/grid-id (:date-picker/id st))})
+                    :aria-controls (dp/grid-id id)})
                   {:ref #(reset! trig-ref %)
                    :on-click on-toggle})
    (format-display st props)])
 
 (defn- render-view
-  [st props handlers]
+  [{:date-picker/keys [open?] :as st}
+   {:date-picker/keys [inline?] :as props} handlers]
   (r/with-let [trig-ref (atom nil)]
-    (let [inline? (boolean (:date-picker/inline? props))
-          open? (or inline? (boolean (:date-picker/open? st)))
+    (let [is-inline? (boolean inline?)
+          is-open? (or is-inline? (boolean open?))
           slots (style/resolve-slots props :date-picker st)
-          ds {:data-state (if open? "open" "closed")}
+          ds {:data-state (if is-open? "open" "closed")}
           h (assoc handlers :on-key-down #((:on-key-down handlers) % trig-ref))]
       [:div (style/slot-attrs slots :root ds)
-       (when-not inline?
-         (render-trigger slots st props open? trig-ref (:on-toggle handlers)))
-       (when open?
+       (when-not is-inline?
+         (render-trigger slots st props is-open? trig-ref
+                         (:on-toggle handlers)))
+       (when is-open?
          [:div (style/slot-attrs slots :popover ds)
           (render-header slots st h)
           (render-grid slots st props h)

@@ -46,26 +46,24 @@
     (.removeEventListener js/document "pointerdown" h)))
 
 (defn- render-item
-  [slots st item on-select on-activate]
+  [slots st {:item/keys [id disabled? label shortcut] :as item}
+   on-select on-activate]
   (if (cm/separator? item)
-    ^{:key (str "sep-" (:item/id item))}
+    ^{:key (str "sep-" id)}
     [:div (style/slot-attrs slots :separator nil
                             (cm/build-item-attrs st item))]
-    (let [iid (:item/id item)
-          dis? (boolean (:item/disabled? item))]
-      ^{:key (str iid)}
+    (let [dis? (boolean disabled?)]
+      ^{:key (str id)}
       [:div (merge (style/slot-attrs slots :item nil
                                      (cm/build-item-attrs st item))
-                   {:on-mouse-enter #(when-not dis? (on-activate iid))
+                   {:on-mouse-enter #(when-not dis? (on-activate id))
                     :on-click #(when-not dis? (on-select item))})
-       [:span (style/slot-attrs slots :label) (:item/label item)]
-       (when-let [sc (:item/shortcut item)]
-         [:span (style/slot-attrs slots :shortcut) sc])])))
+       [:span (style/slot-attrs slots :label) label]
+       (when shortcut [:span (style/slot-attrs slots :shortcut) shortcut])])))
 
 (defn- render-menu-popup
-  [slots st items handlers props target-ref]
-  (let [pos-style {:left (str (:context-menu/x st) "px")
-                   :top (str (:context-menu/y st) "px")}
+  [slots {:context-menu/keys [x y] :as st} items handlers props target-ref]
+  (let [pos-style {:left (str x "px") :top (str y "px")}
         on-sel (fn [it] ((:on-select handlers) it target-ref))
         m-attrs (merge (style/slot-attrs slots :menu nil
                                          (cm/build-menu-attrs st props))

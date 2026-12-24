@@ -38,25 +38,22 @@
 
 (defn build-root-attrs
   "Builds scroll-area root data attributes reflecting active overflow edges."
-  [metrics props]
-  (let [orient (if-let [o (:scroll/orientation props)]
-                 (name o) "both")]
-    {:data-orientation orient
-     :data-scrolled-top (if (:has-top? metrics) "true" "false")
-     :data-scrolled-bottom (if (:has-bottom? metrics) "true" "false")
-     :data-scrolled-start (if (:has-start? metrics) "true" "false")
-     :data-scrolled-end (if (:has-end? metrics) "true" "false")}))
+  [{:keys [has-top? has-bottom? has-start? has-end?]}
+   {:scroll/keys [orientation]}]
+  {:data-orientation (if orientation (name orientation) "both")
+   :data-scrolled-top (if has-top? "true" "false")
+   :data-scrolled-bottom (if has-bottom? "true" "false")
+   :data-scrolled-start (if has-start? "true" "false")
+   :data-scrolled-end (if has-end? "true" "false")})
 
 (defn build-viewport-attrs
   "Builds keyboard-focusable viewport attributes with optional size limits."
-  [props]
+  [{:scroll/keys [max-height max-width aria-label]}]
   (let [st (cond-> {}
-             (:scroll/max-height props)
-             (assoc :maxHeight (:scroll/max-height props))
-             (:scroll/max-width props)
-             (assoc :maxWidth (:scroll/max-width props)))]
+             max-height (assoc :maxHeight max-height)
+             max-width (assoc :maxWidth max-width))]
     (cond-> {:tab-index 0
-             :aria-label (or (:scroll/aria-label props) "Scrollable area")}
+             :aria-label (or aria-label "Scrollable area")}
       (seq st) (assoc :style st))))
 
 (defn valid-metrics?

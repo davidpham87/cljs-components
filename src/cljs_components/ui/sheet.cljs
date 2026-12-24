@@ -64,24 +64,25 @@
        (.close (.-currentTarget e))))})
 
 (defn- render-sheet-panel
-  [slots st props el-ref on-close children]
-  (let [id (:sheet/id st)
-        h-tag (heading-tag props :h2)]
-    [:div (style/slot-attrs slots :panel {:data-side (name (:sheet/side st))})
+  [slots {:sheet/keys [id side]} {:sheet/keys [title description footer]
+                                  :as props}
+   el-ref on-close children]
+  (let [h-tag (heading-tag props :h2)]
+    [:div (style/slot-attrs slots :panel {:data-side (name side)})
      [:div (style/slot-attrs slots :header)
-      (when-let [t (:sheet/title props)]
-        [h-tag (style/slot-attrs slots :title nil {:id (sheet/title-id id)}) t])
+      (when title
+        [h-tag (style/slot-attrs slots :title nil {:id (sheet/title-id id)})
+         title])
       [:button (merge (style/slot-attrs slots :close-btn nil
                                         {:type "button"
                                          :aria-label "Close sheet"})
                       {:on-click #(request-close! el-ref on-close)})
        "×"]]
-     (when-let [d (:sheet/description props)]
-       [:p (style/slot-attrs slots :description nil
-                             {:id (sheet/desc-id id)}) d])
+     (when description
+       [:p (style/slot-attrs slots :description nil {:id (sheet/desc-id id)})
+        description])
      (into [:div (style/slot-attrs slots :body)] children)
-     (when-let [f (:sheet/footer props)]
-       [:div (style/slot-attrs slots :footer) f])]))
+     (when footer [:div (style/slot-attrs slots :footer) footer])]))
 
 (defn- render-sheet
   [st on-close props children]

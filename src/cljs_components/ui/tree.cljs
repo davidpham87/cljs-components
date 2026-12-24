@@ -14,49 +14,49 @@
       (when (fn? (.-focus el)) (.focus el)))))
 
 (defn- make-row
-  [node level idx set-size expanded]
-  (let [kids (vec (or (:node/children node) []))
+  [{:node/keys [id children disabled?] :as node} level idx set-size expanded]
+  (let [kids (vec (or children []))
         branch? (boolean (seq kids))]
     {:node node
-     :node/id (:node/id node)
-     :node/disabled? (boolean (:node/disabled? node))
+     :node/id id
+     :node/disabled? (boolean disabled?)
      :level level
      :has-children? branch?
-     :expanded? (and branch? (contains? expanded (:node/id node)))
+     :expanded? (and branch? (contains? expanded id))
      :pos-in-set (inc idx)
      :set-size set-size}))
 
 (defn- node-toggle
-  [slots row on-toggle]
-  (when (:has-children? row)
+  [slots {:keys [has-children? expanded?] nid :node/id} on-toggle]
+  (when has-children?
     [:span (merge (style/slot-attrs slots :toggle nil {:aria-hidden "true"})
                   {:on-click (fn [^js e]
                                (.stopPropagation e)
-                               (on-toggle (:node/id row)))})
-     (if (:expanded? row) "▾" "▸")]))
+                               (on-toggle nid))})
+     (if expanded? "▾" "▸")]))
 
 (defn- node-attrs
-  [slots st row on-select]
+  [slots st {nid :node/id dis? :node/disabled? :as row} on-select]
   (assoc (style/slot-attrs slots :item nil (tree/build-item-attrs st row))
          :on-click (fn [^js e]
                      (.stopPropagation e)
-                     (when-not (:node/disabled? row)
-                       (on-select (:node/id row))))))
+                     (when-not dis? (on-select nid)))))
 
 (defn- render-node
-  [slots st node level idx sz handlers]
-  (let [row (make-row node level idx sz (:tree/expanded st))
-        kids (:node/children node)]
-    ^{:key (str (:node/id node))}
-    [:li (node-attrs slots st row (:on-select handlers))
-     (node-toggle slots row (:on-toggle handlers))
-     (when-let [ic (:node/icon node)]
-       [:span (style/slot-attrs slots :icon nil {:aria-hidden "true"}) ic])
-     [:span (style/slot-attrs slots :label) (:node/label node)]
+  [slots {:tree/keys [expanded] :as st}
+   {:node/keys [id children icon label] :as node} level idx sz
+   {:keys [on-select on-toggle] :as handlers}]
+  (let [row (make-row node level idx sz expanded)]
+    ^{:key (str id)}
+    [:li (node-attrs slots st row on-select)
+     (node-toggle slots row on-toggle)
+     (when icon
+       [:span (style/slot-attrs slots :icon nil {:aria-hidden "true"}) icon])
+     [:span (style/slot-attrs slots :label) label]
      (when (:expanded? row)
        [:ul (style/slot-attrs slots :group nil {:role "group"})
         (map-indexed #(render-node slots st %2 (inc level) %1
-                                   (count kids) handlers) kids)])]))
+                                   (count children) handlers) children)])]))
 
 (defn- render-tree
   [st nodes props handlers]

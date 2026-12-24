@@ -187,47 +187,41 @@
   (str id "-grid"))
 
 (defn- initial-focus-date
-  [props]
-  (let [v (:date-picker/value props)
-        cand (cond
-               (string? v) v
-               (map? v) (:start v)
-               :else (:date-picker/default-focus props))]
+  [{:date-picker/keys [value default-focus]}]
+  (let [cand (cond
+               (string? value) value
+               (map? value) (:start value)
+               :else default-focus)]
     (or (parse-iso cand) {:year 2026 :month 1 :day 1})))
 
 (defn init-state
   "Constructs initial date picker state from open-map props."
-  [props]
-  (let [fd (initial-focus-date props)
-        mode (if (= :range (:date-picker/mode props)) :range :single)
-        ws (if (= :sun (:date-picker/week-start props)) :sun :mon)]
-    {:date-picker/id (or (:date-picker/id props) "cc-date-picker")
-     :date-picker/open? (boolean (or (:date-picker/inline? props)
-                                     (:date-picker/open? props)))
-     :date-picker/mode mode
-     :date-picker/week-start ws
+  [{:date-picker/keys [id mode week-start inline? open? value] :as props}]
+  (let [fd (initial-focus-date props)]
+    {:date-picker/id (or id "cc-date-picker")
+     :date-picker/open? (boolean (or inline? open?))
+     :date-picker/mode (if (= :range mode) :range :single)
+     :date-picker/week-start (if (= :sun week-start) :sun :mon)
      :date-picker/view-year (:year fd)
      :date-picker/view-month (:month fd)
      :date-picker/focused-iso (format-iso fd)
-     :date-picker/value (:date-picker/value props)
-     :date-picker/last-external (:date-picker/value props)}))
+     :date-picker/value value
+     :date-picker/last-external value}))
 
 (defn shift-month
   "Shifts displayed month by delta (+1 / -1)."
-  [state delta]
-  (let [d (add-months {:year (:date-picker/view-year state)
-                       :month (:date-picker/view-month state) :day 1} delta)]
-    (assoc state
-           :date-picker/view-year (:year d)
-           :date-picker/view-month (:month d))))
+  [{:date-picker/keys [view-year view-month] :as state} delta]
+  (let [{:keys [year month]} (add-months {:year view-year :month view-month
+                                          :day 1} delta)]
+    (assoc state :date-picker/view-year year :date-picker/view-month month)))
 
 (defn set-focus-date
   "Moves focused date and shifts displayed month if needed."
-  [state date]
+  [state {:keys [year month] :as date}]
   (assoc state
          :date-picker/focused-iso (format-iso date)
-         :date-picker/view-year (:year date)
-         :date-picker/view-month (:month date)))
+         :date-picker/view-year year
+         :date-picker/view-month month))
 
 (defn- select-range
   [state iso inline?]
@@ -243,15 +237,15 @@
 
 (defn select-date
   "Selects ISO date in :single or :range mode respecting bounds."
-  [state iso props]
-  (if-not (in-bounds? iso (:date-picker/min props) (:date-picker/max props))
+  [state iso {min-iso :date-picker/min max-iso :date-picker/max
+              :date-picker/keys [inline?]}]
+  (if-not (in-bounds? iso min-iso max-iso)
     state
-    (let [inline? (boolean (:date-picker/inline? props))]
-      (if (= :range (:date-picker/mode state))
-        (select-range state iso inline?)
-        (cond-> (assoc state :date-picker/value iso
-                       :date-picker/focused-iso iso)
-          (not inline?) (assoc :date-picker/open? false))))))
+    (if (= :range (:date-picker/mode state))
+      (select-range state iso (boolean inline?))
+      (cond-> (assoc state :date-picker/value iso
+                     :date-picker/focused-iso iso)
+        (not (boolean inline?)) (assoc :date-picker/open? false)))))
 
 (defn- week-offset
   [date week-start end?]
@@ -274,10 +268,9 @@
       nil)))
 
 (defn- grid-cur-date
-  [state]
-  (or (parse-iso (:date-picker/focused-iso state))
-      {:year (:date-picker/view-year state)
-       :month (:date-picker/view-month state) :day 1}))
+  [{:date-picker/keys [focused-iso view-year view-month]}]
+  (or (parse-iso focused-iso)
+      {:year view-year :month view-month :day 1}))
 
 (defn on-grid-key-down
   "Pure keyboard handler for calendar grid navigation and selection."
@@ -311,16 +304,15 @@
         s1))))
 
 (defn- selected-cell?
-  [state iso]
-  (let [v (:date-picker/value state)]
-    (if (= :range (:date-picker/mode state))
-      (boolean (or (= iso (:start v)) (= iso (:end v))))
-      (= iso v))))
+  [{:date-picker/keys [value mode]} iso]
+  (if (= :range mode)
+    (boolean (or (= iso (:start value)) (= iso (:end value))))
+    (= iso value)))
 
 (defn- in-range?
-  [state iso]
-  (when (= :range (:date-picker/mode state))
-    (let [{:keys [start end]} (:date-picker/value state)]
+  [{:date-picker/keys [value mode]} iso]
+  (when (= :range mode)
+    (let [{:keys [start end]} value]
       (when (and start end)
         (let [d (parse-iso iso)
               s (parse-iso start)
@@ -331,12 +323,11 @@
 
 (defn build-day-attrs
   "Builds ARIA gridcell attrs for a calendar day cell."
-  [state cell props]
-  (let [iso (:iso cell)
-        disabled? (not (in-bounds? iso (:date-picker/min props)
-                                   (:date-picker/max props)))
+  [{:date-picker/keys [focused-iso] :as state} {:keys [iso in-month?]}
+   {min-iso :date-picker/min max-iso :date-picker/max}]
+  (let [disabled? (not (in-bounds? iso min-iso max-iso))
         sel? (selected-cell? state iso)
-        foc? (= iso (:date-picker/focused-iso state))
+        foc? (= iso focused-iso)
         rng? (boolean (in-range? state iso))]
     (cond-> {:role "gridcell"
              :type "button"
@@ -344,7 +335,7 @@
              :aria-label iso
              :tab-index (if foc? 0 -1)
              :disabled disabled?
-             :data-in-month (if (:in-month? cell) "true" "false")
+             :data-in-month (if in-month? "true" "false")
              :data-in-range (if rng? "true" "false")
              :data-state (cond disabled? "disabled" sel? "selected"
                                rng? "in-range" foc? "focused" :else "idle")}

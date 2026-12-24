@@ -25,9 +25,9 @@
 
 (defn separator?
   "Returns true when item represents a visual separator."
-  [item]
-  (or (= :separator (:item/kind item))
-      (boolean (:item/separator? item))))
+  [{:item/keys [kind separator?]}]
+  (or (= :separator kind)
+      (boolean separator?)))
 
 (defn- non-selectable?
   [item]
@@ -102,13 +102,13 @@
 
 (defn init-state
   "Constructs initial dropdown menu state from open-map props."
-  [props]
-  {:menu/id (or (:menu/id props) "cc-menu")
-   :menu/open? (boolean (or (:menu/open? props) (:menu/default-open? props)))
+  [{:menu/keys [id open? default-open?]}]
+  {:menu/id (or id "cc-menu")
+   :menu/open? (boolean (or open? default-open?))
    :menu/active-id nil
    :menu/typeahead ""
    :menu/typeahead-ts 0
-   :menu/last-external (:menu/open? props)})
+   :menu/last-external open?})
 
 (defn open-menu
   "Opens menu and activates :first or :last enabled item."
@@ -159,12 +159,13 @@
   "Applies a printable character to the typeahead buffer and moves focus."
   ([state items ch now-ms]
    (typeahead state items ch now-ms 500))
-  ([state items ch now-ms timeout-ms]
-   (let [expired? (> (- now-ms (or (:menu/typeahead-ts state) 0)) timeout-ms)
-         base (if expired? "" (or (:menu/typeahead state) ""))
+  ([{:menu/keys [typeahead-ts active-id] ta-buf :menu/typeahead :as state}
+    items ch now-ms timeout-ms]
+   (let [expired? (> (- now-ms (or typeahead-ts 0)) timeout-ms)
+         base (if expired? "" (or ta-buf ""))
          buf (str base ch)
-         hit (or (typeahead-match items buf (:menu/active-id state))
-                 (typeahead-match items ch (:menu/active-id state)))]
+         hit (or (typeahead-match items buf active-id)
+                 (typeahead-match items ch active-id))]
      {:state (cond-> (assoc state
                             :menu/typeahead (if (and (= buf ch) (nil? hit))
                                               ""
@@ -195,8 +196,7 @@
 
 (defn- select-active
   [state items]
-  (let [cur (:menu/active-id state)
-        item (find-item (enabled-items items) cur)]
+  (let [item (find-item (enabled-items items) (:menu/active-id state))]
     (if item
       {:state (close-menu state) :action :select :item item
        :restore-focus? true :prevent-default? true}
@@ -225,40 +225,37 @@
 
 (defn build-trigger-attrs
   "Builds WAI-ARIA menu trigger button attributes."
-  [state props]
-  (let [id (:menu/id state)
-        open? (boolean (:menu/open? state))]
+  [{:menu/keys [id open?]} {:menu/keys [disabled? aria-label]}]
+  (let [is-open? (boolean open?)]
     (cond-> {:id (trigger-id id)
              :type "button"
              :aria-haspopup "menu"
-             :aria-expanded open?
+             :aria-expanded is-open?
              :aria-controls (list-id id)
-             :data-state (if open? "open" "closed")}
-      (:menu/disabled? props) (assoc :disabled true)
-      (:menu/aria-label props) (assoc :aria-label (:menu/aria-label props)))))
+             :data-state (if is-open? "open" "closed")}
+      disabled? (assoc :disabled true)
+      aria-label (assoc :aria-label aria-label))))
 
 (defn build-menu-attrs
   "Builds WAI-ARIA role=menu container attributes."
-  [state props]
-  (let [id (:menu/id state)
-        open? (boolean (:menu/open? state))]
+  [{:menu/keys [id open?]} {:menu/keys [aria-label]}]
+  (let [is-open? (boolean open?)]
     (cond-> {:id (list-id id)
              :role "menu"
              :tab-index -1
-             :data-state (if open? "open" "closed")}
-      (not open?) (assoc :hidden true)
-      (:menu/aria-label props) (assoc :aria-label (:menu/aria-label props))
-      (not (:menu/aria-label props)) (assoc :aria-labelledby (trigger-id id)))))
+             :data-state (if is-open? "open" "closed")}
+      (not is-open?) (assoc :hidden true)
+      aria-label (assoc :aria-label aria-label)
+      (not aria-label) (assoc :aria-labelledby (trigger-id id)))))
 
 (defn build-item-attrs
   "Builds WAI-ARIA menuitem or separator attributes."
-  [state item]
+  [{:menu/keys [id active-id]} {iid :item/id :item/keys [disabled?] :as item}]
   (if (separator? item)
     {:role "separator" :aria-orientation "horizontal"}
-    (let [iid (:item/id item)
-          dis? (boolean (:item/disabled? item))
-          active? (and (not dis?) (= iid (:menu/active-id state)))]
-      (cond-> {:id (item-dom-id (:menu/id state) iid)
+    (let [dis? (boolean disabled?)
+          active? (and (not dis?) (= iid active-id))]
+      (cond-> {:id (item-dom-id id iid)
                :role "menuitem"
                :tab-index (if active? 0 -1)
                :data-state (cond dis? "disabled" active? "active" :else "idle")}

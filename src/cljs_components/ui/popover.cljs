@@ -57,19 +57,18 @@
     (.removeEventListener js/document "pointerdown" handler)))
 
 (defn- content-attrs
-  [slots st props content-ref close!]
+  [slots {:popover/keys [id open?] :as st} props content-ref close!]
   (let [base (style/slot-attrs slots :content nil
                                (pop/build-content-attrs st props))
-        an (anchor-name (:popover/id st))
+        an (anchor-name id)
         st-map (merge (:style base) {:positionAnchor an})]
     (merge base
            {:style st-map
             :ref (fn [el]
                    (reset! content-ref el)
-                   (sync-native-popover! el (:popover/open? st)))
+                   (sync-native-popover! el open?))
             :on-toggle (fn [^js e]
-                         (when (and (= "closed" (.-newState e))
-                                    (:popover/open? st))
+                         (when (and (= "closed" (.-newState e)) open?)
                            (close! false)))
             :on-key-down (fn [^js e]
                            (let [res (pop/on-key-down st (.-key e))]
@@ -78,35 +77,36 @@
                                (close! (:restore-focus? res)))))})))
 
 (defn- render-popover-content
-  [slots st props content-ref trigger-ref on-set-open children]
+  [slots st {:popover/keys [show-close? close-label] :as props}
+   content-ref trigger-ref on-set-open children]
   (let [close! (fn [restore?]
                  (on-set-open false)
                  (when restore? (focus-trigger! trigger-ref)))
         c-attrs (content-attrs slots st props content-ref close!)]
     [:div c-attrs
-     (when (not= false (:popover/show-close? props))
+     (when (not= false show-close?)
        [:button (style/slot-attrs
                  slots :close-btn nil
                  {:type "button"
-                  :aria-label (or (:popover/close-label props) "Close")
+                  :aria-label (or close-label "Close")
                   :on-click #(close! true)})
         "×"])
      (into [:<>] children)]))
 
 (defn- render-popover-body
-  [st props refs on-set-open children]
-  (let [{:keys [root-ref trigger-ref content-ref]} refs
-        open? (boolean (:popover/open? st))
+  [{:popover/keys [id open? placement] :as st} props
+   {:keys [root-ref trigger-ref content-ref]} on-set-open children]
+  (let [is-open? (boolean open?)
         slots (style/resolve-slots props :popover st)
-        an (anchor-name (:popover/id st))
-        ds {:data-state (if open? "open" "closed")
-            :data-placement (name (:popover/placement st))}
+        an (anchor-name id)
+        ds {:data-state (if is-open? "open" "closed")
+            :data-placement (name placement)}
         t-base (style/slot-attrs slots :trigger nil
                                  (pop/build-trigger-attrs st props))
         t-attrs (merge t-base
                        {:style (merge (:style t-base) {:anchorName an})
                         :ref #(reset! trigger-ref %)
-                        :on-click #(on-set-open (not open?))})]
+                        :on-click #(on-set-open (not is-open?))})]
     [:div (merge (style/slot-attrs slots :root ds)
                  {:ref #(reset! root-ref %)})
      [:button t-attrs (or (:popover/trigger props) "Open")]

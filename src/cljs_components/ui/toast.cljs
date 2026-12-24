@@ -7,30 +7,26 @@
             [reagent.core :as r]))
 
 (defn- item-actions
-  [slots item on-action on-dismiss]
-  (let [tid (:toast/id item)
-        act-lbl (:toast/action-label item)]
-    [:div (style/slot-attrs slots :actions)
-     (when act-lbl
-       [:button (style/slot-attrs
-                 slots :action-btn nil
-                 {:type "button"
-                  :on-click #(when on-action (on-action tid item))})
-        act-lbl])
+  [slots {:toast/keys [id action-label] :as item} on-action on-dismiss]
+  [:div (style/slot-attrs slots :actions)
+   (when action-label
      [:button (style/slot-attrs
-               slots :close-btn nil
+               slots :action-btn nil
                {:type "button"
-                :aria-label "Dismiss notification"
-                :on-click #(when on-dismiss (on-dismiss tid))})
-      "×"]]))
+                :on-click #(when on-action (on-action id item))})
+      action-label])
+   [:button (style/slot-attrs
+             slots :close-btn nil
+             {:type "button"
+              :aria-label "Dismiss notification"
+              :on-click #(when on-dismiss (on-dismiss id))})
+    "×"]])
 
 (defn- item-content
-  [slots item]
+  [slots {:toast/keys [title description]}]
   [:div (style/slot-attrs slots :content)
-   (when-let [title (:toast/title item)]
-     [:div (style/slot-attrs slots :title) title])
-   (when-let [desc (:toast/description item)]
-     [:div (style/slot-attrs slots :description) desc])])
+   (when title [:div (style/slot-attrs slots :title) title])
+   (when description [:div (style/slot-attrs slots :description) description])])
 
 (defn- set-flag!
   [flags-atom flag value tid props]

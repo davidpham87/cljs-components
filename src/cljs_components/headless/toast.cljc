@@ -40,46 +40,42 @@
 
 (defn normalize-toast
   "Normalizes an open-map toast spec into canonical :toast/* shape."
-  [toast-spec default-ms]
-  (let [tone (normalize-tone (:toast/tone toast-spec))
-        dur (normalize-duration toast-spec default-ms)]
-    (merge toast-spec
-           {:toast/id (:toast/id toast-spec)
-            :toast/tone tone
-            :toast/duration-ms dur
-            :toast/paused? (boolean (:toast/paused? toast-spec))})))
+  [{:toast/keys [id tone paused?] :as toast-spec} default-ms]
+  (merge toast-spec
+         {:toast/id id
+          :toast/tone (normalize-tone tone)
+          :toast/duration-ms (normalize-duration toast-spec default-ms)
+          :toast/paused? (boolean paused?)}))
 
 (defn init-state
   "Constructs initial bounded FIFO toast queue state."
-  [props]
-  (let [max-n (let [n (:toast/max-toasts props)]
-                (if (and (number? n) (pos? n)) (long n) 5))
-        def-ms (let [d (:toast/default-duration-ms props)]
-                 (if (and (number? d) (not (neg? d))) (long d) 5000))
-        items (mapv #(normalize-toast % def-ms)
-                    (or (:toast/items props) []))]
-    {:toast/items (if (> (count items) max-n)
-                    (vec (take-last max-n items))
-                    items)
+  [{:toast/keys [max-toasts default-duration-ms items]}]
+  (let [max-n (if (and (number? max-toasts) (pos? max-toasts))
+                (long max-toasts) 5)
+        def-ms (if (and (number? default-duration-ms)
+                        (not (neg? default-duration-ms)))
+                 (long default-duration-ms) 5000)
+        norm (mapv #(normalize-toast % def-ms) (or items []))]
+    {:toast/items (if (> (count norm) max-n)
+                    (vec (take-last max-n norm))
+                    norm)
      :toast/max-toasts max-n
      :toast/default-duration-ms def-ms}))
 
 (defn- timer-fx
-  [item]
-  (let [d (:toast/duration-ms item)]
-    (when (and (not (:toast/paused? item)) (number? d) (pos? d))
-      [[:fx/schedule-timer (:toast/id item) d]])))
+  [{:toast/keys [id duration-ms paused?]}]
+  (when (and (not paused?) (number? duration-ms) (pos? duration-ms))
+    [[:fx/schedule-timer id duration-ms]]))
 
 (defn enqueue
   "Appends toast to FIFO queue, evicting oldest beyond :toast/max-toasts."
-  [state toast-spec]
-  (let [item (normalize-toast toast-spec (:toast/default-duration-ms state))
+  [{:toast/keys [default-duration-ms items max-toasts] :as state} toast-spec]
+  (let [item (normalize-toast toast-spec default-duration-ms)
         tid (:toast/id item)
-        existed? (some #(= tid (:toast/id %)) (:toast/items state))
-        base (vec (remove #(= tid (:toast/id %)) (:toast/items state)))
+        existed? (some #(= tid (:toast/id %)) items)
+        base (vec (remove #(= tid (:toast/id %)) items))
         appended (conj base item)
-        max-n (:toast/max-toasts state)
-        overflow (max 0 (- (count appended) max-n))
+        overflow (max 0 (- (count appended) max-toasts))
         dropped (subvec appended 0 overflow)
         kept (subvec appended overflow)
         cancel-fx (cond-> (mapv #(vector :fx/cancel-timer (:toast/id %))
@@ -90,9 +86,8 @@
 
 (defn dismiss
   "Removes toast-id from queue and cancels its auto-dismiss timer."
-  [state toast-id]
-  (let [items (:toast/items state)
-        kept (vec (remove #(= toast-id (:toast/id %)) items))
+  [{:toast/keys [items] :as state} toast-id]
+  (let [kept (vec (remove #(= toast-id (:toast/id %)) items))
         removed? (< (count kept) (count items))]
     {:state (assoc state :toast/items kept)
      :effects (if removed? [[:fx/cancel-timer toast-id]] [])}))
@@ -112,8 +107,7 @@
 (defn pause
   "Pauses auto-dismiss for toast-id and cancels its timer."
   [state toast-id]
-  (let [items (:toast/items state)
-        hit (some #(when (= toast-id (:toast/id %)) %) items)]
+  (let [hit (some #(when (= toast-id (:toast/id %)) %) (:toast/items state))]
     (if (and hit (not (:toast/paused? hit)))
       {:state (assoc state :toast/items
                      (update-toast state toast-id
@@ -124,8 +118,7 @@
 (defn resume
   "Resumes auto-dismiss for toast-id and reschedules its timer."
   [state toast-id]
-  (let [items (:toast/items state)
-        hit (some #(when (= toast-id (:toast/id %)) %) items)]
+  (let [hit (some #(when (= toast-id (:toast/id %)) %) (:toast/items state))]
     (if (and hit (:toast/paused? hit))
       (let [resumed (assoc hit :toast/paused? false)]
         {:state (assoc state :toast/items
@@ -156,24 +149,23 @@
 
 (defn build-viewport-attrs
   "Builds container attributes for the toast viewport."
-  [state props]
+  [state {:toast/keys [aria-label viewport-id]}]
   (let [cnt (count (:toast/items state))]
-    (cond-> {:aria-label (or (:toast/aria-label props) "Notifications")
+    (cond-> {:aria-label (or aria-label "Notifications")
              :data-count (str cnt)
              :data-state (if (pos? cnt) "active" "empty")}
-      (:toast/viewport-id props) (assoc :id (:toast/viewport-id props)))))
+      viewport-id (assoc :id viewport-id))))
 
 (defn build-item-attrs
   "Builds ARIA and data attributes for a single toast item."
-  [item]
-  (let [tone (normalize-tone (:toast/tone item))
-        paused? (boolean (:toast/paused? item))]
-    {:id (str "cc-toast-" (:toast/id item))
-     :role (toast-role tone)
-     :aria-live (toast-live tone)
+  [{:toast/keys [id tone paused?]}]
+  (let [t (normalize-tone tone)]
+    {:id (str "cc-toast-" id)
+     :role (toast-role t)
+     :aria-live (toast-live t)
      :aria-atomic "true"
-     :data-tone (name tone)
-     :data-state (if paused? "paused" "open")}))
+     :data-tone (name t)
+     :data-state (if (boolean paused?) "paused" "open")}))
 
 (defn valid-state?
   "Validates a state map against ToastQueueState."

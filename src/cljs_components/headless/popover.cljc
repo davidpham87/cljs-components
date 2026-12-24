@@ -34,13 +34,12 @@
 
 (defn init-state
   "Constructs initial popover state from open-map props."
-  [props]
-  {:popover/id (or (:popover/id props) "cc-popover")
-   :popover/open? (boolean (or (:popover/open? props)
-                               (:popover/default-open? props)))
-   :popover/placement (normalize-placement (:popover/placement props))
-   :popover/light-dismiss? (not= false (:popover/light-dismiss? props))
-   :popover/last-external (:popover/open? props)})
+  [{:popover/keys [id open? default-open? placement light-dismiss?]}]
+  {:popover/id (or id "cc-popover")
+   :popover/open? (boolean (or open? default-open?))
+   :popover/placement (normalize-placement placement)
+   :popover/light-dismiss? (not= false light-dismiss?)
+   :popover/last-external open?})
 
 (defn open-popover
   "Transitions popover state to open."
@@ -81,46 +80,39 @@
 
 (defn on-outside-interact
   "Pure light-dismiss transition when interacting outside the popover."
-  [state]
-  (if (and (:popover/open? state) (:popover/light-dismiss? state))
+  [{:popover/keys [open? light-dismiss?] :as state}]
+  (if (and open? light-dismiss?)
     {:state (close-popover state) :close? true}
     {:state state :close? false}))
 
 (defn build-trigger-attrs
   "Builds accessible trigger button attributes linked to content panel."
-  [state props]
-  (let [id (:popover/id state)
-        open? (boolean (:popover/open? state))
-        popup (or (:popover/haspopup props) "dialog")]
+  [{:popover/keys [id open?]} {:popover/keys [haspopup disabled? aria-label]}]
+  (let [is-open? (boolean open?)]
     (cond-> {:id (trigger-id id)
              :type "button"
-             :aria-expanded open?
+             :aria-expanded is-open?
              :aria-controls (content-id id)
-             :aria-haspopup popup
-             :data-state (if open? "open" "closed")}
-      (:popover/disabled? props) (assoc :disabled true)
-      (:popover/aria-label props)
-      (assoc :aria-label (:popover/aria-label props)))))
+             :aria-haspopup (or haspopup "dialog")
+             :data-state (if is-open? "open" "closed")}
+      disabled? (assoc :disabled true)
+      aria-label (assoc :aria-label aria-label))))
 
 (defn build-content-attrs
   "Builds popover content attributes with native popover=auto|manual."
-  [state props]
-  (let [id (:popover/id state)
-        open? (boolean (:popover/open? state))
-        light? (not= false (:popover/light-dismiss? state))
-        place (normalize-placement (:popover/placement state))
-        role (or (:popover/role props) "dialog")]
+  [{:popover/keys [id open? light-dismiss? placement]}
+   {:popover/keys [aria-label] pop-role :popover/role}]
+  (let [is-open? (boolean open?)
+        role (or pop-role "dialog")]
     (cond-> {:id (content-id id)
              :role (if (keyword? role) (name role) role)
-             :popover (if light? "auto" "manual")
+             :popover (if (not= false light-dismiss?) "auto" "manual")
              :tab-index -1
-             :data-state (if open? "open" "closed")
-             :data-placement (name place)}
-      (not open?) (assoc :hidden true)
-      (:popover/aria-label props)
-      (assoc :aria-label (:popover/aria-label props))
-      (not (:popover/aria-label props))
-      (assoc :aria-labelledby (trigger-id id)))))
+             :data-state (if is-open? "open" "closed")
+             :data-placement (name (normalize-placement placement))}
+      (not is-open?) (assoc :hidden true)
+      aria-label (assoc :aria-label aria-label)
+      (not aria-label) (assoc :aria-labelledby (trigger-id id)))))
 
 (defn valid-state?
   "Validates a state map against PopoverState."

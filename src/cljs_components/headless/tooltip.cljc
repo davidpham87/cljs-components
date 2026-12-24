@@ -39,22 +39,20 @@
 
 (defn init-state
   "Constructs initial tooltip state with open/close delays."
-  [props]
-  {:tooltip/id (or (:tooltip/id props) "cc-tooltip")
-   :tooltip/open? (boolean (:tooltip/default-open? props))
-   :tooltip/placement (normalize-placement (:tooltip/placement props))
+  [{:tooltip/keys [id default-open? placement open-delay-ms close-delay-ms]}]
+  {:tooltip/id (or id "cc-tooltip")
+   :tooltip/open? (boolean default-open?)
+   :tooltip/placement (normalize-placement placement)
    :tooltip/trigger-hovered? false
    :tooltip/content-hovered? false
    :tooltip/focused? false
    :tooltip/dismissed? false
-   :tooltip/open-delay-ms (non-neg-ms (:tooltip/open-delay-ms props) 300)
-   :tooltip/close-delay-ms (non-neg-ms (:tooltip/close-delay-ms props) 100)})
+   :tooltip/open-delay-ms (non-neg-ms open-delay-ms 300)
+   :tooltip/close-delay-ms (non-neg-ms close-delay-ms 100)})
 
 (defn- engaged?
-  [state]
-  (or (:tooltip/trigger-hovered? state)
-      (:tooltip/content-hovered? state)
-      (:tooltip/focused? state)))
+  [{:tooltip/keys [trigger-hovered? content-hovered? focused?]}]
+  (or trigger-hovered? content-hovered? focused?))
 
 (defn- schedule-or-open
   [state]
@@ -142,23 +140,20 @@
 
 (defn build-trigger-attrs
   "Builds trigger wrapper attributes linking aria-describedby while open."
-  [state _props]
-  (let [id (:tooltip/id state)
-        open? (boolean (:tooltip/open? state))]
-    (cond-> {:data-state (if open? "open" "closed")}
-      open? (assoc :aria-describedby (content-id id)))))
+  [{:tooltip/keys [id open?]} _props]
+  (let [is-open? (boolean open?)]
+    (cond-> {:data-state (if is-open? "open" "closed")}
+      is-open? (assoc :aria-describedby (content-id id)))))
 
 (defn build-content-attrs
   "Builds role=tooltip element attributes."
-  [state _props]
-  (let [id (:tooltip/id state)
-        open? (boolean (:tooltip/open? state))
-        place (normalize-placement (:tooltip/placement state))]
+  [{:tooltip/keys [id open? placement]} _props]
+  (let [is-open? (boolean open?)]
     (cond-> {:id (content-id id)
              :role "tooltip"
-             :data-state (if open? "open" "closed")
-             :data-placement (name place)}
-      (not open?) (assoc :hidden true))))
+             :data-state (if is-open? "open" "closed")
+             :data-placement (name (normalize-placement placement))}
+      (not is-open?) (assoc :hidden true))))
 
 (defn valid-state?
   "Validates a state map against TooltipState."

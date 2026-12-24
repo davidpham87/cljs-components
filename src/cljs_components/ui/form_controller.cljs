@@ -7,45 +7,36 @@
             [reagent.core :as r]))
 
 (defn- error-summary
-  [slots st props]
-  (let [errs (:form/errors st)
-        show? (and (not= false (:form/show-summary? props))
-                   (:form/submitted? st)
-                   (seq errs))]
-    (when show?
-      [:div (style/slot-attrs slots :summary nil {:role "alert"})
-       [:div (style/slot-attrs slots :summary-title)
-        (or (:form/summary-title props) "Please fix the following errors:")]
-       [:ul (style/slot-attrs slots :summary-list)
-        (for [[k msg] errs]
-          ^{:key (str k)}
-          [:li (style/slot-attrs slots :summary-item)
-           (str (name k) ": " msg)])]])))
+  [slots {:form/keys [errors submitted?]}
+   {:form/keys [show-summary? summary-title]}]
+  (when (and (not= false show-summary?) submitted? (seq errors))
+    [:div (style/slot-attrs slots :summary nil {:role "alert"})
+     [:div (style/slot-attrs slots :summary-title)
+      (or summary-title "Please fix the following errors:")]
+     [:ul (style/slot-attrs slots :summary-list)
+      (for [[k msg] errors]
+        ^{:key (str k)}
+        [:li (style/slot-attrs slots :summary-item)
+         (str (name k) ": " msg)])]]))
 
 (defn- ctx-map
-  [st handlers]
-  {:values (:form/values st)
-   :errors (:form/errors st)
-   :touched (:form/touched st)
-   :dirty? (fc/dirty? st)
-   :dirty-fields (fc/dirty-fields st)
-   :submitted? (:form/submitted? st)
-   :submitting? (:form/submitting? st)
-   :set-field! (:set-field! handlers)
-   :touch-field! (:touch-field! handlers)
-   :submit! (:submit! handlers)
-   :reset! (:reset! handlers)})
+  [{:form/keys [values errors touched submitted? submitting?] :as st}
+   {:keys [set-field! touch-field! submit! reset!]}]
+  {:values values :errors errors :touched touched
+   :dirty? (fc/dirty? st) :dirty-fields (fc/dirty-fields st)
+   :submitted? submitted? :submitting? submitting?
+   :set-field! set-field! :touch-field! touch-field!
+   :submit! submit! :reset! reset!})
 
 (defn- render-form
-  [st props handlers render-fn]
+  [{:form/keys [id submitting? submitted? errors] :as st}
+   props handlers render-fn]
   (let [slots (style/resolve-slots props :form-controller st)
-        ds {:data-state (cond (:form/submitting? st) "submitting"
-                              (and (:form/submitted? st)
-                                   (seq (:form/errors st))) "invalid"
+        ds {:data-state (cond submitting? "submitting"
+                              (and submitted? (seq errors)) "invalid"
                               (fc/dirty? st) "dirty"
                               :else "idle")}]
-    [:form (merge (style/slot-attrs slots :root ds {:id (:form/id st)
-                                                    :noValidate true})
+    [:form (merge (style/slot-attrs slots :root ds {:id id :noValidate true})
                   {:on-submit (fn [^js e]
                                 (.preventDefault e)
                                 ((:submit! handlers)))})

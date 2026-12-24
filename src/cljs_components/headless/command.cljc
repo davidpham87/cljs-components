@@ -86,13 +86,12 @@
       :else (subseq-score q t))))
 
 (defn- item-score
-  [query item recent-set]
-  (let [targets (cons (:item/label item) (:item/keywords item))
+  [query {:item/keys [id label keywords]} recent-set]
+  (let [targets (cons label keywords)
         scores (keep #(:score (fuzzy-score query %)) targets)]
     (when (seq scores)
       (let [best (apply max scores)
-            boost (if (and (str/blank? query)
-                           (contains? recent-set (:item/id item)))
+            boost (if (and (str/blank? query) (contains? recent-set id))
                     20 0)]
         (+ best boost)))))
 
@@ -123,14 +122,13 @@
 
 (defn init-state
   "Constructs initial command palette state from open-map props."
-  [props]
-  {:command/id (or (:command/id props) "cc-command")
-   :command/open? (boolean (or (:command/open? props)
-                               (:command/default-open? props)))
+  [{:command/keys [id open? default-open? recent-ids]}]
+  {:command/id (or id "cc-command")
+   :command/open? (boolean (or open? default-open?))
    :command/query ""
    :command/active-id nil
-   :command/recent-ids (vec (or (:command/recent-ids props) []))
-   :command/last-external (:command/open? props)})
+   :command/recent-ids (vec (or recent-ids []))
+   :command/last-external open?})
 
 (defn open-palette
   "Opens command palette, clears query, and activates first enabled item."
@@ -173,13 +171,13 @@
 
 (defn select-item
   "Selects enabled item, records recent history, closes, and emits effect."
-  [state item]
-  (if (or (nil? item) (:item/disabled? item))
+  [state {:item/keys [id disabled?] :as item}]
+  (if (or (nil? item) disabled?)
     {:state state :effects []}
     {:state (-> state
-                (record-recent (:item/id item))
+                (record-recent id)
                 (close-palette))
-     :effects [[:fx/emit-select (:item/id item) item]]}))
+     :effects [[:fx/emit-select id item]]}))
 
 (defn- find-visible-active
   [state vis]
@@ -196,13 +194,11 @@
 
 (defn on-key-down
   "Handles ArrowDown/Up, Home/End, Enter, and Escape inside palette."
-  [state key-name items]
-  (let [vis (filter-items items (:command/query state)
-                          (:command/recent-ids state))]
+  [{:command/keys [query recent-ids active-id] :as state} key-name items]
+  (let [vis (filter-items items query recent-ids)]
     (cond
       (#{"ArrowDown" "ArrowUp" "Home" "End"} key-name)
-      (let [nxt (roving/move vis (:command/active-id state)
-                             key-name roving-opts)]
+      (let [nxt (roving/move vis active-id key-name roving-opts)]
         {:state (assoc state :command/active-id nxt)
          :focus-id nxt :prevent-default? true :action :move})
       (= "Enter" key-name) (handle-enter state vis)
@@ -222,28 +218,25 @@
 
 (defn build-dialog-attrs
   "Builds native <dialog> attrs for command palette."
-  [state props]
-  {:id (:command/id state)
+  [{:command/keys [id open?]} {:command/keys [aria-label]}]
+  {:id id
    :role "dialog"
-   :aria-label (or (:command/aria-label props) "Command palette")
-   :data-state (if (:command/open? state) "open" "closed")})
+   :aria-label (or aria-label "Command palette")
+   :data-state (if open? "open" "closed")})
 
 (defn build-input-attrs
   "Builds combobox search input attributes for command palette."
-  [state props]
-  (let [id (:command/id state)
-        aid (:command/active-id state)]
-    (cond-> {:id (input-id id)
-             :type "text"
-             :role "combobox"
-             :aria-expanded "true"
-             :aria-autocomplete "list"
-             :aria-controls (list-id id)
-             :autoComplete "off"
-             :value (:command/query state)
-             :placeholder (or (:command/placeholder props)
-                              "Type a command...")}
-      aid (assoc :aria-activedescendant (item-dom-id id aid)))))
+  [{:command/keys [id active-id query]} {:command/keys [placeholder]}]
+  (cond-> {:id (input-id id)
+           :type "text"
+           :role "combobox"
+           :aria-expanded "true"
+           :aria-autocomplete "list"
+           :aria-controls (list-id id)
+           :autoComplete "off"
+           :value query
+           :placeholder (or placeholder "Type a command...")}
+    active-id (assoc :aria-activedescendant (item-dom-id id active-id))))
 
 (defn build-list-attrs
   "Builds listbox container attributes."
@@ -254,11 +247,10 @@
 
 (defn build-item-attrs
   "Builds option item attributes."
-  [state item]
-  (let [iid (:item/id item)
-        dis? (boolean (:item/disabled? item))
-        active? (and (not dis?) (= iid (:command/active-id state)))]
-    (cond-> {:id (item-dom-id (:command/id state) iid)
+  [{:command/keys [id active-id]} {iid :item/id :item/keys [disabled?]}]
+  (let [dis? (boolean disabled?)
+        active? (and (not dis?) (= iid active-id))]
+    (cond-> {:id (item-dom-id id iid)
              :role "option"
              :aria-selected (boolean active?)
              :data-state (cond dis? "disabled" active? "active" :else "idle")}

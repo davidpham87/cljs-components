@@ -13,20 +13,20 @@
 
 (defn separator?
   "True when toolbar entry is a visual separator."
-  [item]
-  (or (= :separator (:item/kind item))
-      (boolean (:item/separator? item))))
+  [{:item/keys [kind separator?]}]
+  (or (= :separator kind)
+      (boolean separator?)))
 
 (defn- non-navigable?
   [item]
   (or (separator? item) (boolean (:item/disabled? item))))
 
 (defn- roving-opts
-  [state]
+  [{:toolbar/keys [orientation dir]}]
   {:id-key :item/id
    :disabled-fn non-navigable?
-   :orientation (:toolbar/orientation state)
-   :dir (:toolbar/dir state)
+   :orientation orientation
+   :dir dir
    :wrap? true})
 
 (defn item-dom-id
@@ -37,18 +37,16 @@
 
 (defn init-state
   "Constructs initial toolbar state from open-map props."
-  [props]
-  (let [orient (if (= :vertical (:toolbar/orientation props))
-                 :vertical :horizontal)
-        dir (if (= :rtl (:toolbar/dir props)) :rtl :ltr)
-        items (vec (or (:toolbar/items props) []))
+  [{:toolbar/keys [id orientation dir items active-id]}]
+  (let [orient (if (= :vertical orientation) :vertical :horizontal)
+        d (if (= :rtl dir) :rtl :ltr)
         ro {:id-key :item/id :disabled-fn non-navigable?
-            :orientation orient :dir dir :wrap? true}
-        first-id (or (:toolbar/active-id props)
-                     (roving/first-enabled-id items ro))]
-    {:toolbar/id (or (:toolbar/id props) "cc-toolbar")
+            :orientation orient :dir d :wrap? true}
+        first-id (or active-id
+                     (roving/first-enabled-id (vec (or items [])) ro))]
+    {:toolbar/id (or id "cc-toolbar")
      :toolbar/orientation orient
-     :toolbar/dir dir
+     :toolbar/dir d
      :toolbar/active-id first-id}))
 
 (defn on-key-down
@@ -62,34 +60,30 @@
 
 (defn build-toolbar-attrs
   "Builds WAI-ARIA role=toolbar container attributes."
-  [state props]
-  (let [orient (name (:toolbar/orientation state))]
+  [{:toolbar/keys [orientation dir]} {:toolbar/keys [aria-label]}]
+  (let [orient (name orientation)]
     (cond-> {:role "toolbar"
              :aria-orientation orient
-             :aria-label (or (:toolbar/aria-label props) "Toolbar")
+             :aria-label (or aria-label "Toolbar")
              :data-orientation orient}
-      (= :rtl (:toolbar/dir state)) (assoc :dir "rtl"))))
+      (= :rtl dir) (assoc :dir "rtl"))))
 
 (defn build-item-attrs
   "Builds toolbar button or separator attributes."
-  [state item]
+  [{:toolbar/keys [id orientation active-id]}
+   {iid :item/id :item/keys [disabled? pressed? aria-label] :as item}]
   (if (separator? item)
     {:role "separator"
-     :aria-orientation (if (= :vertical (:toolbar/orientation state))
-                         "horizontal" "vertical")}
-    (let [iid (:item/id item)
-          dis? (boolean (:item/disabled? item))
-          active? (and (not dis?) (= iid (:toolbar/active-id state)))]
-      (cond-> {:id (item-dom-id (:toolbar/id state) iid)
+     :aria-orientation (if (= :vertical orientation) "horizontal" "vertical")}
+    (let [dis? (boolean disabled?)
+          active? (and (not dis?) (= iid active-id))]
+      (cond-> {:id (item-dom-id id iid)
                :type "button"
                :disabled dis?
                :tab-index (if active? 0 -1)
-               :data-state (cond dis? "disabled"
-                                 (:item/pressed? item) "on"
-                                 :else "off")}
-        (contains? item :item/pressed?)
-        (assoc :aria-pressed (boolean (:item/pressed? item)))
-        (:item/aria-label item) (assoc :aria-label (:item/aria-label item))))))
+               :data-state (cond dis? "disabled" pressed? "on" :else "off")}
+        (contains? item :item/pressed?) (assoc :aria-pressed (boolean pressed?))
+        aria-label (assoc :aria-label aria-label)))))
 
 (defn valid-state?
   "Validates a state map against ToolbarState."
