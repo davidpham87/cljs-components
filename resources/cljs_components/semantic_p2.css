@@ -133,6 +133,7 @@
 }
 .cc-md-list[data-list="unordered"] { list-style: disc; }
 .cc-md-list[data-list="ordered"] { list-style: decimal; }
+.cc-md-li { line-height: 1.5; }
 .cc-md-link { color: var(--cc-primary); text-decoration: underline; }
 .cc-md-hr { margin: 0.5rem 0; border: 0; border-top: 1px solid var(--cc-border-subtle); }
 .cc-md-table {
@@ -253,6 +254,7 @@
   margin: 0; padding-left: 1rem; display: flex; flex-direction: column;
   gap: 0.125rem; font-size: 0.75rem;
 }
+.cc-form-summary-item { line-height: 1.35; }
 .cc-form-body { display: flex; flex-direction: column; gap: 0.75rem; }
 
 @media (prefers-reduced-motion: reduce) {

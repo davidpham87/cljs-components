@@ -1,6 +1,7 @@
 (ns cljs-components.ui.context-menu
   "Thin Reagent context menu adapter (right-click & Shift+F10)."
-  (:require [cljs-components.headless.context-menu :as cm]
+  (:require ["react" :as react]
+            [cljs-components.headless.context-menu :as cm]
             [cljs-components.headless.menu :as menu]
             [cljs-components.rf.context-menu :as rf-cm]
             [cljs-components.style.core :as style]
@@ -28,21 +29,18 @@
   (when-let [el @target-ref]
     (when (fn? (.-focus el)) (.focus el))))
 
-(defn- attach-outside!
-  [root-ref on-close]
-  (when (exists? js/document)
-    (let [h (fn [^js e]
-              (let [root @root-ref
-                    tgt (.-target e)]
-                (when (and root tgt (not (.contains root tgt)))
-                  (on-close))))]
-      (.addEventListener js/document "pointerdown" h)
-      h)))
-
-(defn- detach-outside!
-  [h]
-  (when (and h (exists? js/document))
-    (.removeEventListener js/document "pointerdown" h)))
+(defn- outside-dismiss-effect
+  [{:keys [root-ref enabled? on-close]}]
+  (let [cb-ref (react/useRef on-close)]
+    (set! (.-current cb-ref) on-close)
+    (react/useEffect
+     (fn []
+       (dom/add-outside-pointerdown-listener!
+        root-ref
+        #((.-current cb-ref))
+        {:enabled? (boolean enabled?)}))
+     #js [(boolean enabled?) root-ref])
+    nil))
 
 (defn- render-item
   [slots st {:item/keys [id disabled? label shortcut] :as item}
@@ -69,29 +67,28 @@
                                          (cm/build-menu-attrs st props))
                        {:style pos-style
                         :on-key-down #(on-menu-key % target-ref)})]
-    [:div m-attrs
-     (map #(render-item slots st % on-sel on-activate) items)]))
+    (into [:div m-attrs]
+          (mapv #(render-item slots st % on-sel on-activate) items))))
 
 (defn- render-view
   [{:menu/keys [open?] :as st} items
    {:keys [on-close on-context-menu on-target-key] :as handlers}
    props children]
   (r/with-let [root-ref (atom nil)
-               target-ref (atom nil)
-               outside-fn (atom nil)]
-    (detach-outside! @outside-fn)
-    (reset! outside-fn (when open? (attach-outside! root-ref on-close)))
+               target-ref (atom nil)]
     (let [slots (style/resolve-slots props :context-menu st)
           ds {:data-state (if open? "open" "closed")}]
-      [:div (merge (style/slot-attrs slots :root ds)
-                   {:ref #(reset! root-ref %)})
-       (into [:div (merge (style/slot-attrs slots :target ds {:tab-index 0})
-                          {:ref #(reset! target-ref %)
-                           :on-context-menu on-context-menu
-                           :on-key-down on-target-key})]
-             children)
-       (render-menu-popup slots st items handlers props target-ref)])
-    (finally (detach-outside! @outside-fn))))
+      [:<>
+       [:f> outside-dismiss-effect
+        {:root-ref root-ref :enabled? (boolean open?) :on-close on-close}]
+       [:div (merge (style/slot-attrs slots :root ds)
+                    {:ref #(reset! root-ref %)})
+        (into [:div (merge (style/slot-attrs slots :target ds {:tab-index 0})
+                           {:ref #(reset! target-ref %)
+                            :on-context-menu on-context-menu
+                            :on-key-down on-target-key})]
+              children)
+        (render-menu-popup slots st items handlers props target-ref)]])))
 
 (defn- notify-select
   [{:keys [on-select]} {:item/keys [id] :as item}]

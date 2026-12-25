@@ -1,6 +1,7 @@
 (ns cljs-components.ui.menu
   "Thin Reagent dropdown menu adapter composing headless.menu and roving."
-  (:require [cljs-components.headless.menu :as menu]
+  (:require ["react" :as react]
+            [cljs-components.headless.menu :as menu]
             [cljs-components.rf.menu :as rf-menu]
             [cljs-components.style.core :as style]
             [cljs-components.util.dom :as dom]
@@ -17,21 +18,18 @@
   (when-let [el @trigger-ref]
     (when (fn? (.-focus el)) (.focus el))))
 
-(defn- attach-outside!
-  [root-ref on-close]
-  (when (exists? js/document)
-    (let [handler (fn [^js e]
-                    (let [root @root-ref
-                          tgt (.-target e)]
-                      (when (and root tgt (not (.contains root tgt)))
-                        (on-close))))]
-      (.addEventListener js/document "pointerdown" handler)
-      handler)))
-
-(defn- detach-outside!
-  [handler]
-  (when (and handler (exists? js/document))
-    (.removeEventListener js/document "pointerdown" handler)))
+(defn- outside-dismiss-effect
+  [{:keys [root-ref enabled? on-close]}]
+  (let [cb-ref (react/useRef on-close)]
+    (set! (.-current cb-ref) on-close)
+    (react/useEffect
+     (fn []
+       (dom/add-outside-pointerdown-listener!
+        root-ref
+        #((.-current cb-ref))
+        {:enabled? (boolean enabled?)}))
+     #js [(boolean enabled?) root-ref])
+    nil))
 
 (defn- render-menu-item
   [slots st {:item/keys [id disabled? label shortcut] :as item}
@@ -66,22 +64,20 @@
                       :on-click on-toggle
                       :on-key-down on-trigger-key})
       (or trigger "Menu")]
-     [:div (merge (style/slot-attrs slots :menu nil
-                                    (menu/build-menu-attrs st props))
-                  {:on-key-down #(on-menu-key % trigger-ref)})
-      (map #(render-menu-item slots st % on-sel on-activate)
-           items)]]))
+     (into [:div (merge (style/slot-attrs slots :menu nil
+                                          (menu/build-menu-attrs st props))
+                        {:on-key-down #(on-menu-key % trigger-ref)})]
+           (mapv #(render-menu-item slots st % on-sel on-activate)
+                 items))]))
 
 (defn- render-menu-view
   [{:menu/keys [open?] :as st} items {:keys [on-close] :as handlers} props]
   (r/with-let [root-ref (atom nil)
-               trigger-ref (atom nil)
-               outside-fn (atom nil)]
-    (detach-outside! @outside-fn)
-    (reset! outside-fn (when open?
-                         (attach-outside! root-ref on-close)))
-    (render-menu-dom st items handlers props root-ref trigger-ref)
-    (finally (detach-outside! @outside-fn))))
+               trigger-ref (atom nil)]
+    [:<>
+     [:f> outside-dismiss-effect
+      {:root-ref root-ref :enabled? (boolean open?) :on-close on-close}]
+     (render-menu-dom st items handlers props root-ref trigger-ref)]))
 
 (defn- notify-select
   [{:keys [on-select]} {:item/keys [id] :as item}]

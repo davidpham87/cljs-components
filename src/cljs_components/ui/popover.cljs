@@ -1,8 +1,10 @@
 (ns cljs-components.ui.popover
   "Thin Reagent popover with native popover=auto and graceful fallback."
-  (:require [cljs-components.headless.popover :as pop]
+  (:require ["react" :as react]
+            [cljs-components.headless.popover :as pop]
             [cljs-components.rf.popover :as rf-pop]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [clojure.string :as str]
             [re-frame.core :as rf]
             [reagent.core :as r]))
@@ -38,23 +40,22 @@
     (when (fn? (.-focus el))
       (.focus el))))
 
-(defn- attach-outside-listener!
-  [root-ref content-ref light-dismiss? on-close]
-  (when (and light-dismiss? (exists? js/document))
-    (let [handler (fn [^js e]
-                    (let [root @root-ref
-                          tgt (.-target e)]
-                      (when (and root tgt
-                                 (not (native-popover-supported? @content-ref))
-                                 (not (.contains root tgt)))
-                        (on-close false))))]
-      (.addEventListener js/document "pointerdown" handler)
-      handler)))
-
-(defn- detach-outside-listener!
-  [handler]
-  (when (and handler (exists? js/document))
-    (.removeEventListener js/document "pointerdown" handler)))
+(defn- outside-dismiss-effect
+  [{:keys [root-ref content-ref enabled? on-close]}]
+  (let [cb-ref (react/useRef on-close)
+        el-ref (react/useRef content-ref)]
+    (set! (.-current cb-ref) on-close)
+    (set! (.-current el-ref) content-ref)
+    (react/useEffect
+     (fn []
+       (dom/add-outside-pointerdown-listener!
+        root-ref
+        #((.-current cb-ref) false)
+        {:enabled? (boolean enabled?)
+         :should-close?
+         #(not (native-popover-supported? @(.-current el-ref)))}))
+     #js [(boolean enabled?) root-ref])
+    nil))
 
 (defn- content-attrs
   [slots {:popover/keys [id open?] :as st} props content-ref close!]
@@ -117,17 +118,16 @@
   [st on-set-open props children]
   (r/with-let [refs {:root-ref (atom nil)
                      :trigger-ref (atom nil)
-                     :content-ref (atom nil)}
-               outside-fn (atom nil)]
+                     :content-ref (atom nil)}]
     (let [open? (boolean (:popover/open? st))
           light? (not= false (:popover/light-dismiss? st))]
-      (detach-outside-listener! @outside-fn)
-      (reset! outside-fn (when (and open? light?)
-                           (attach-outside-listener!
-                            (:root-ref refs) (:content-ref refs)
-                            true on-set-open)))
-      (render-popover-body st props refs on-set-open children))
-    (finally (detach-outside-listener! @outside-fn))))
+      [:<>
+       [:f> outside-dismiss-effect
+        {:root-ref (:root-ref refs)
+         :content-ref (:content-ref refs)
+         :enabled? (and open? light?)
+         :on-close on-set-open}]
+       (render-popover-body st props refs on-set-open children)])))
 
 (defn- popover-reframe
   [rf-id props children]

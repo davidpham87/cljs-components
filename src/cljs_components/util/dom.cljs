@@ -119,3 +119,21 @@
              (fn? js/requestAnimationFrame))
       (js/requestAnimationFrame (fn [_] (f)))
       (js/setTimeout f 0))))
+
+(defn add-outside-pointerdown-listener!
+  "Calls on-outside on document pointerdown outside root-ref; returns cleanup."
+  ([root-ref on-outside]
+   (add-outside-pointerdown-listener! root-ref on-outside nil))
+  ([root-ref on-outside {:keys [enabled? should-close?]
+                         :or {enabled? true}}]
+   (if (and enabled? (exists? js/document) (fn? on-outside))
+     (let [handler (fn [^js e]
+                     (let [root @root-ref
+                           tgt (.-target e)]
+                       (when (and root tgt
+                                  (or (nil? should-close?) (should-close?))
+                                  (not (.contains root tgt)))
+                         (on-outside))))]
+       (.addEventListener js/document "pointerdown" handler)
+       #(.removeEventListener js/document "pointerdown" handler))
+     (fn [] nil))))

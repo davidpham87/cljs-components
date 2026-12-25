@@ -24,6 +24,7 @@ jobs:
       uses: DeLaGuardo/setup-clojure@904f30e4c15ed93873427f018aac3de830a2f04a # 13.8.0
       with:
         cli: 'latest'
+        bb: 'latest'
     - name: Cache Clojure deps
       uses: actions/cache@v6
       with:
@@ -33,6 +34,8 @@ jobs:
           ~/.deps.clj
           .cpcache
         key: ${{ runner.os }}-clj-${{ hashFiles('deps.edn') }}
+    - name: Check semantic CSS class parity
+      run: bb scripts/check-css-parity.clj
     - name: Run cljc PBT tests
       run: clojure -X:test
 

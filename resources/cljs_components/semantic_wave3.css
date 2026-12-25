@@ -276,6 +276,11 @@
   width: 100%;
 }
 
+.cc-nav-tabs {
+  display: block;
+  width: 100%;
+}
+
 .cc-tabs[data-orientation="vertical"] {
   flex-direction: row;
   gap: 1rem;

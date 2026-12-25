@@ -90,6 +90,7 @@
 .cc-icon-btn-sm { width: 2rem; height: 2rem; font-size: 0.875rem; }
 .cc-icon-btn-md { width: 2.25rem; height: 2.25rem; font-size: 0.875rem; }
 .cc-icon-btn-lg { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+.cc-copy-btn { transition: border-color 120ms ease, color 120ms ease; }
 .cc-copy-btn-copied {
   border-color: var(--cc-success); background-color: var(--cc-success-bg);
   color: var(--cc-success);
