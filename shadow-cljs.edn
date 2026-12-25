@@ -14,102 +14,102 @@
    :modules
    {:stories
     {:exports
-     {ThemeShowcase       cljs-components.storybook.wave0/ThemeShowcase
-      SkinShowcase        cljs-components.storybook.wave0/SkinShowcase
-      PaletteGridStory    cljs-components.storybook.wave0/PaletteGridStory
-      TokenCategoriesStory cljs-components.storybook.wave0/TokenCategoriesStory
-      CustomSkinStory     cljs-components.storybook.wave0/CustomSkinStory
-      SlotOverrideStory   cljs-components.storybook.wave0/SlotOverrideStory
-      TextInputStory      cljs-components.storybook.wave1/TextInputStory
-      TextFieldStory      cljs-components.storybook.wave1/TextFieldStory
-      TextareaStory       cljs-components.storybook.wave1/TextareaStory
-      CodeInputStory      cljs-components.storybook.wave1/CodeInputStory
-      TextFieldSkinsStory cljs-components.storybook.wave1/TextFieldSkinsStory
+     {ThemeShowcase       cljs-components.storybook.foundation/ThemeShowcase
+      SkinShowcase        cljs-components.storybook.foundation/SkinShowcase
+      PaletteGridStory    cljs-components.storybook.foundation/PaletteGridStory
+      TokenCategoriesStory cljs-components.storybook.foundation/TokenCategoriesStory
+      CustomSkinStory     cljs-components.storybook.foundation/CustomSkinStory
+      SlotOverrideStory   cljs-components.storybook.foundation/SlotOverrideStory
+      TextInputStory      cljs-components.storybook.text-inputs/TextInputStory
+      TextFieldStory      cljs-components.storybook.text-inputs/TextFieldStory
+      TextareaStory       cljs-components.storybook.text-inputs/TextareaStory
+      CodeInputStory      cljs-components.storybook.text-inputs/CodeInputStory
+      TextFieldSkinsStory cljs-components.storybook.text-inputs/TextFieldSkinsStory
       TextInputVariantsStory
-      cljs-components.storybook.wave1/TextInputVariantsStory
+      cljs-components.storybook.text-inputs/TextInputVariantsStory
       TextFieldTypesStory
-      cljs-components.storybook.wave1/TextFieldTypesStory
+      cljs-components.storybook.text-inputs/TextFieldTypesStory
       TextFieldReframeStory
-      cljs-components.storybook.wave1/TextFieldReframeStory
+      cljs-components.storybook.text-inputs/TextFieldReframeStory
       TextFieldPolicyStory
-      cljs-components.storybook.wave1/TextFieldPolicyStory
+      cljs-components.storybook.text-inputs/TextFieldPolicyStory
       TextareaVariantsStory
-      cljs-components.storybook.wave1/TextareaVariantsStory
+      cljs-components.storybook.text-inputs/TextareaVariantsStory
       CodeInputVariantsStory
-      cljs-components.storybook.wave1/CodeInputVariantsStory
+      cljs-components.storybook.text-inputs/CodeInputVariantsStory
       CodeInputSkinsStory
-      cljs-components.storybook.wave1/CodeInputSkinsStory
+      cljs-components.storybook.text-inputs/CodeInputSkinsStory
       ButtonsAndBadgesStory
-      cljs-components.storybook.wave2/ButtonsAndBadgesStory
+      cljs-components.storybook.primitives/ButtonsAndBadgesStory
       ButtonsVariantsSizesStory
-      cljs-components.storybook.wave2/ButtonsVariantsSizesStory
+      cljs-components.storybook.primitives/ButtonsVariantsSizesStory
       ButtonsInteractiveStory
-      cljs-components.storybook.wave2/ButtonsInteractiveStory
+      cljs-components.storybook.primitives/ButtonsInteractiveStory
       BadgesShowcaseStory
-      cljs-components.storybook.wave2/BadgesShowcaseStory
+      cljs-components.storybook.primitives/BadgesShowcaseStory
       ActionsSkinParityStory
-      cljs-components.storybook.wave2/ActionsSkinParityStory
-      SelectAndFormStory  cljs-components.storybook.wave2/SelectAndFormStory
+      cljs-components.storybook.primitives/ActionsSkinParityStory
+      SelectAndFormStory  cljs-components.storybook.primitives/SelectAndFormStory
       AlertsAndProgressStory
-      cljs-components.storybook.wave2/AlertsAndProgressStory
+      cljs-components.storybook.primitives/AlertsAndProgressStory
       AlertsShowcaseStory
-      cljs-components.storybook.wave2/AlertsShowcaseStory
+      cljs-components.storybook.primitives/AlertsShowcaseStory
       ProgressStatesStory
-      cljs-components.storybook.wave2/ProgressStatesStory
+      cljs-components.storybook.primitives/ProgressStatesStory
       CardsAndCollapsibleStory
-      cljs-components.storybook.wave2/CardsAndCollapsibleStory
-      CardsShowcaseStory  cljs-components.storybook.wave2/CardsShowcaseStory
+      cljs-components.storybook.primitives/CardsAndCollapsibleStory
+      CardsShowcaseStory  cljs-components.storybook.primitives/CardsShowcaseStory
       CollapsibleModesStory
-      cljs-components.storybook.wave2/CollapsibleModesStory
-      SortableTableStory  cljs-components.storybook.wave2/SortableTableStory
-      TableStatesStory    cljs-components.storybook.wave2/TableStatesStory
+      cljs-components.storybook.primitives/CollapsibleModesStory
+      SortableTableStory  cljs-components.storybook.primitives/SortableTableStory
+      TableStatesStory    cljs-components.storybook.primitives/TableStatesStory
       DataDisplayAndCodeStory
-      cljs-components.storybook.wave2/DataDisplayAndCodeStory
-      Wave2SkinParityStory
-      cljs-components.storybook.wave2/Wave2SkinParityStory
+      cljs-components.storybook.primitives/DataDisplayAndCodeStory
+      PrimitivesSkinParityStory
+      cljs-components.storybook.primitives/PrimitivesSkinParityStory
       LayoutAndHeadersStory
-      cljs-components.storybook.wave3/LayoutAndHeadersStory
+      cljs-components.storybook.layout/LayoutAndHeadersStory
       LayoutPrimitivesStory
-      cljs-components.storybook.wave3/LayoutPrimitivesStory
+      cljs-components.storybook.layout/LayoutPrimitivesStory
       ComposedMiniPageStory
-      cljs-components.storybook.wave3/ComposedMiniPageStory
+      cljs-components.storybook.layout/ComposedMiniPageStory
       LayoutSkinParityStory
-      cljs-components.storybook.wave3/LayoutSkinParityStory
-      SplitViewStory      cljs-components.storybook.wave3/SplitViewStory
-      SplitViewModesStory cljs-components.storybook.wave3/SplitViewModesStory
-      TabsAndNavTabsStory cljs-components.storybook.wave3/TabsAndNavTabsStory
-      TabsVariantsStory   cljs-components.storybook.wave3/TabsVariantsStory
-      SidebarStory        cljs-components.storybook.wave3/SidebarStory
+      cljs-components.storybook.layout/LayoutSkinParityStory
+      SplitViewStory      cljs-components.storybook.layout/SplitViewStory
+      SplitViewModesStory cljs-components.storybook.layout/SplitViewModesStory
+      TabsAndNavTabsStory cljs-components.storybook.layout/TabsAndNavTabsStory
+      TabsVariantsStory   cljs-components.storybook.layout/TabsVariantsStory
+      SidebarStory        cljs-components.storybook.layout/SidebarStory
       SidebarWorkspaceStory
-      cljs-components.storybook.wave3/SidebarWorkspaceStory
+      cljs-components.storybook.layout/SidebarWorkspaceStory
       TopBarAndDrawerStory
-      cljs-components.storybook.wave3/TopBarAndDrawerStory
-      TopBarModesStory    cljs-components.storybook.wave3/TopBarModesStory
-      ModalDialogStory    cljs-components.storybook.wave3/ModalDialogStory
+      cljs-components.storybook.layout/TopBarAndDrawerStory
+      TopBarModesStory    cljs-components.storybook.layout/TopBarModesStory
+      ModalDialogStory    cljs-components.storybook.layout/ModalDialogStory
       ModalDialogVariantsStory
-      cljs-components.storybook.wave3/ModalDialogVariantsStory
-      Wave3SkinParityStory
-      cljs-components.storybook.wave3/Wave3SkinParityStory
-      ControlsPanelStory  cljs-components.storybook.wave4/ControlsPanelStory
+      cljs-components.storybook.layout/ModalDialogVariantsStory
+      NavigationSkinParityStory
+      cljs-components.storybook.layout/NavigationSkinParityStory
+      ControlsPanelStory  cljs-components.storybook.controls/ControlsPanelStory
       ControlsReframeStory
-      cljs-components.storybook.wave4/ControlsReframeStory
-      ControlsStatesStory cljs-components.storybook.wave4/ControlsStatesStory
-      EdnInspectorStory   cljs-components.storybook.wave4/EdnInspectorStory
+      cljs-components.storybook.controls/ControlsReframeStory
+      ControlsStatesStory cljs-components.storybook.controls/ControlsStatesStory
+      EdnInspectorStory   cljs-components.storybook.controls/EdnInspectorStory
       EdnInspectorDepthStory
-      cljs-components.storybook.wave4/EdnInspectorDepthStory
+      cljs-components.storybook.controls/EdnInspectorDepthStory
       EdnInspectorTypesStory
-      cljs-components.storybook.wave4/EdnInspectorTypesStory
+      cljs-components.storybook.controls/EdnInspectorTypesStory
       EdnInspectorStressStory
-      cljs-components.storybook.wave4/EdnInspectorStressStory
+      cljs-components.storybook.controls/EdnInspectorStressStory
       FullscreenOverlayStory
-      cljs-components.storybook.wave4/FullscreenOverlayStory
-      OverlayReframeStory cljs-components.storybook.wave4/OverlayReframeStory
+      cljs-components.storybook.controls/FullscreenOverlayStory
+      OverlayReframeStory cljs-components.storybook.controls/OverlayReframeStory
       OverlaySkinParityStory
-      cljs-components.storybook.wave4/OverlaySkinParityStory
+      cljs-components.storybook.controls/OverlaySkinParityStory
       DogfoodWorkbenchStory
-      cljs-components.storybook.wave4/DogfoodWorkbenchStory
-      Wave4SkinParityStory
-      cljs-components.storybook.wave4/Wave4SkinParityStory
+      cljs-components.storybook.controls/DogfoodWorkbenchStory
+      ControlsSkinParityStory
+      cljs-components.storybook.controls/ControlsSkinParityStory
       StateSyncDemoStory
       cljs-components.storybook.state-sync/StateSyncDemoStory
       StateSyncPoliciesStory
@@ -117,81 +117,81 @@
       AsyncBufferDemoStory
       cljs-components.storybook.state-sync/AsyncBufferDemoStory
       CheckboxesAndRadiosStory
-      cljs-components.storybook.p0-forms/CheckboxesAndRadiosStory
+      cljs-components.storybook.forms/CheckboxesAndRadiosStory
       SwitchSettingsStory
-      cljs-components.storybook.p0-forms/SwitchSettingsStory
+      cljs-components.storybook.forms/SwitchSettingsStory
       PaginationStory
-      cljs-components.storybook.p0-forms/PaginationStory
+      cljs-components.storybook.forms/PaginationStory
       FileUploadStory
-      cljs-components.storybook.p0-forms/FileUploadStory
+      cljs-components.storybook.forms/FileUploadStory
       LoadingAndEmptyGemsStory
-      cljs-components.storybook.p0-forms/LoadingAndEmptyGemsStory
+      cljs-components.storybook.forms/LoadingAndEmptyGemsStory
       LayoutAndUtilityGemsStory
-      cljs-components.storybook.p0-forms/LayoutAndUtilityGemsStory
-      P0FormsSkinParityStory
-      cljs-components.storybook.p0-forms/P0FormsSkinParityStory
+      cljs-components.storybook.forms/LayoutAndUtilityGemsStory
+      FormsSkinParityStory
+      cljs-components.storybook.forms/FormsSkinParityStory
       PopoverStory
-      cljs-components.storybook.p0-overlays/PopoverStory
+      cljs-components.storybook.overlays/PopoverStory
       DropdownMenuStory
-      cljs-components.storybook.p0-overlays/DropdownMenuStory
+      cljs-components.storybook.overlays/DropdownMenuStory
       TooltipStory
-      cljs-components.storybook.p0-overlays/TooltipStory
+      cljs-components.storybook.overlays/TooltipStory
       ToastStory
-      cljs-components.storybook.p0-overlays/ToastStory
+      cljs-components.storybook.overlays/ToastStory
       ComboboxStory
-      cljs-components.storybook.p0-overlays/ComboboxStory
-      WaveAUpgradesStory
-      cljs-components.storybook.p0-overlays/WaveAUpgradesStory
-      P0OverlaysSkinParityStory
-      cljs-components.storybook.p0-overlays/P0OverlaysSkinParityStory
+      cljs-components.storybook.overlays/ComboboxStory
+      TabAndSyntaxUpgradesStory
+      cljs-components.storybook.overlays/TabAndSyntaxUpgradesStory
+      OverlaysSkinParityStory
+      cljs-components.storybook.overlays/OverlaysSkinParityStory
       AccordionStory
-      cljs-components.storybook.p1-inputs/AccordionStory
+      cljs-components.storybook.rich-inputs/AccordionStory
       BreadcrumbAndAvatarStory
-      cljs-components.storybook.p1-inputs/BreadcrumbAndAvatarStory
+      cljs-components.storybook.rich-inputs/BreadcrumbAndAvatarStory
       SliderStory
-      cljs-components.storybook.p1-inputs/SliderStory
+      cljs-components.storybook.rich-inputs/SliderStory
       TagInputStory
-      cljs-components.storybook.p1-inputs/TagInputStory
+      cljs-components.storybook.rich-inputs/TagInputStory
       ToggleGroupStory
-      cljs-components.storybook.p1-inputs/ToggleGroupStory
+      cljs-components.storybook.rich-inputs/ToggleGroupStory
       InlineEditStory
-      cljs-components.storybook.p1-inputs/InlineEditStory
-      P1InputsSkinParityStory
-      cljs-components.storybook.p1-inputs/P1InputsSkinParityStory
+      cljs-components.storybook.rich-inputs/InlineEditStory
+      RichInputsSkinParityStory
+      cljs-components.storybook.rich-inputs/RichInputsSkinParityStory
       CommandPaletteStory
-      cljs-components.storybook.p1-widgets/CommandPaletteStory
+      cljs-components.storybook.widgets/CommandPaletteStory
       DatePickerStory
-      cljs-components.storybook.p1-widgets/DatePickerStory
+      cljs-components.storybook.widgets/DatePickerStory
       TreeViewStory
-      cljs-components.storybook.p1-widgets/TreeViewStory
+      cljs-components.storybook.widgets/TreeViewStory
       StepperStory
-      cljs-components.storybook.p1-widgets/StepperStory
+      cljs-components.storybook.widgets/StepperStory
       SheetStory
-      cljs-components.storybook.p1-widgets/SheetStory
-      P1WidgetsSkinParityStory
-      cljs-components.storybook.p1-widgets/P1WidgetsSkinParityStory
+      cljs-components.storybook.widgets/SheetStory
+      WidgetsSkinParityStory
+      cljs-components.storybook.widgets/WidgetsSkinParityStory
       VirtualListStory
-      cljs-components.storybook.p2-data/VirtualListStory
+      cljs-components.storybook.data-content/VirtualListStory
       DiffViewerStory
-      cljs-components.storybook.p2-data/DiffViewerStory
+      cljs-components.storybook.data-content/DiffViewerStory
       MarkdownViewStory
-      cljs-components.storybook.p2-data/MarkdownViewStory
+      cljs-components.storybook.data-content/MarkdownViewStory
       StatKpiStory
-      cljs-components.storybook.p2-data/StatKpiStory
+      cljs-components.storybook.data-content/StatKpiStory
       ChartShellStory
-      cljs-components.storybook.p2-data/ChartShellStory
-      P2DataSkinParityStory
-      cljs-components.storybook.p2-data/P2DataSkinParityStory
+      cljs-components.storybook.data-content/ChartShellStory
+      DataContentSkinParityStory
+      cljs-components.storybook.data-content/DataContentSkinParityStory
       ContextMenuStory
-      cljs-components.storybook.p2-ux/ContextMenuStory
+      cljs-components.storybook.interaction/ContextMenuStory
       ToolbarStory
-      cljs-components.storybook.p2-ux/ToolbarStory
+      cljs-components.storybook.interaction/ToolbarStory
       ScrollAreaStory
-      cljs-components.storybook.p2-ux/ScrollAreaStory
+      cljs-components.storybook.interaction/ScrollAreaStory
       FormControllerStory
-      cljs-components.storybook.p2-ux/FormControllerStory
+      cljs-components.storybook.interaction/FormControllerStory
       ResizableSplitViewStory
-      cljs-components.storybook.p2-ux/ResizableSplitViewStory
-      P2UxSkinParityStory
-      cljs-components.storybook.p2-ux/P2UxSkinParityStory
+      cljs-components.storybook.interaction/ResizableSplitViewStory
+      InteractionSkinParityStory
+      cljs-components.storybook.interaction/InteractionSkinParityStory
       applyTheme          cljs-components.storybook.bridge/apply-theme!}}}}}}

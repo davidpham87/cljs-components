@@ -1,5 +1,5 @@
 (ns cljs-components.ui.controls
-  "Thin Reagent data-driven controls-panel reusing Wave 1 text-field."
+  "Thin Reagent data-driven controls-panel reusing text-field."
   (:require [cljs-components.headless.controls :as h-ctrl]
             [cljs-components.rf.controls :as rf-ctrl]
             [cljs-components.style.core :as style]

@@ -4,7 +4,7 @@ import { DogfoodWorkbenchStory } from "../target/storybook-cljs/stories.js";
 const doc = (text) => ({ docs: { description: { story: text } } });
 
 const wbUsage = [
-  "Cohesive Wave 0-4 mini workbench composing `top-bar`, `sidebar`,",
+  "Cohesive Full mini workbench composing `top-bar`, `sidebar`,",
   "`split-view`, `tabs`, `controls-panel`, sortable `data-table`,",
   "`alert`, `badge`, `edn-inspector`, `code-pre`, `modal-dialog`,",
   "and `fullscreen-overlay`.",

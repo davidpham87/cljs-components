@@ -10,7 +10,7 @@ import {
 const doc = (text) => ({ docs: { description: { story: text } } });
 
 const ednUsage = [
-  "Bounded EDN snapshot reusing Wave 2 `code-pre`:",
+  "Bounded EDN snapshot reusing core `code-pre`:",
   "",
   "```clojure",
   "[insp/edn-inspector",
@@ -50,7 +50,7 @@ export default {
 };
 
 export const DataDisplayAndCode = {
-  parameters: doc("Wave 2 `kv-list` and `code-pre` showcase."),
+  parameters: doc("core `kv-list` and `code-pre` showcase."),
 };
 
 export const EdnInspector = {

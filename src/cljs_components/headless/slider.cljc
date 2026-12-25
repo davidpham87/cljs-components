@@ -151,9 +151,9 @@
   "Returns [start-pct width-pct] for active filled track bar."
   [{:slider/keys [mode value] s-min :slider/min s-max :slider/max}]
   (if (= :range mode)
-    (let [p0 (percent (first value) s-min s-max)
-          p1 (percent (second value) s-min s-max)]
-      [p0 (max 0.0 (- p1 p0))])
+    (let [start-pct (percent (first value) s-min s-max)
+          end-pct (percent (second value) s-min s-max)]
+      [start-pct (max 0.0 (- end-pct start-pct))])
     [0.0 (percent value s-min s-max)]))
 
 (defn- thumb-label

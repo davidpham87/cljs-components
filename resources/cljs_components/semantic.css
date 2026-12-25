@@ -1,8 +1,8 @@
-@import "./semantic_wave3.css";
-@import "./semantic_wave4.css";
-@import "./semantic_p0.css";
-@import "./semantic_p1.css";
-@import "./semantic_p2.css";
+@import "./semantic_layout.css";
+@import "./semantic_controls.css";
+@import "./semantic_forms_overlays.css";
+@import "./semantic_widgets.css";
+@import "./semantic_data_ux.css";
 
 .cc-surface {
   border-radius: 0.75rem;

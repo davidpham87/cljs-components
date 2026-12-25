@@ -4,7 +4,7 @@ import {
   ControlsReframeStory,
   ControlsStatesStory,
   SelectAndFormStory,
-  Wave4SkinParityStory,
+  ControlsSkinParityStory,
 } from "../target/storybook-cljs/stories.js";
 
 const doc = (text) => ({ docs: { description: { story: text } } });
@@ -59,7 +59,7 @@ export default {
 };
 
 export const SelectAndForm = {
-  parameters: doc("Wave 2 `select` and `form/label` showcase."),
+  parameters: doc("core `select` and `form/label` showcase."),
 };
 
 export const ControlsPanel = {
@@ -78,6 +78,6 @@ export const ControlsStates = {
 };
 
 export const ControlsSkinParity = {
-  render: (args) => <Wave4SkinParityStory {...args} />,
+  render: (args) => <ControlsSkinParityStory {...args} />,
   parameters: doc("Side-by-side parity across all 3 built-in skins."),
 };

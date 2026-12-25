@@ -1,5 +1,5 @@
 (ns cljs-components.ui.inspector
-  "Thin Reagent bounded EDN inspector reusing Wave 2 code-pre."
+  "Thin Reagent bounded EDN inspector reusing core code-pre."
   (:require [cljs-components.headless.edn-inspector :as edn-insp]
             [cljs-components.style.core :as style]
             [cljs-components.ui.code-view :as code-view]))

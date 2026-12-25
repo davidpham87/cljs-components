@@ -1,5 +1,5 @@
 (ns cljs-components.headless.primitives
-  "Pure .cljc attribute and metric builders for Wave 2 UI primitives."
+  "Pure .cljc attribute and metric builders for core UI primitives."
   (:require [clojure.string :as str]
             [malli.core :as m]))
 

@@ -3,7 +3,7 @@ import {
   AlertsAndProgressStory,
   AlertsShowcaseStory,
   ProgressStatesStory,
-  Wave2SkinParityStory,
+  PrimitivesSkinParityStory,
 } from "../target/storybook-cljs/stories.js";
 
 const alertsDoc = [
@@ -66,6 +66,6 @@ export const ProgressStatesAndControls = {
 };
 
 export const FeedbackSkinParity = {
-  render: (args) => <Wave2SkinParityStory {...args} />,
+  render: (args) => <PrimitivesSkinParityStory {...args} />,
   parameters: { docs: { description: { story: parityDoc } } },
 };

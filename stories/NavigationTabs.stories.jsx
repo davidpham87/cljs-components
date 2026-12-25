@@ -2,7 +2,7 @@ import React from "react";
 import {
   TabsAndNavTabsStory,
   TabsVariantsStory,
-  Wave3SkinParityStory,
+  NavigationSkinParityStory,
 } from "../target/storybook-cljs/stories.js";
 
 export default {
@@ -57,7 +57,7 @@ export const TabsControlledAndVertical = {
 };
 
 export const TabsSkinParity = {
-  render: (args) => <Wave3SkinParityStory {...args} />,
+  render: (args) => <NavigationSkinParityStory {...args} />,
   parameters: {
     docs: {
       description: {

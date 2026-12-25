@@ -12,25 +12,25 @@
             [clojure.test.check.properties :as prop]))
 
 (def ^:private built-in-skins [:unstyled :semantic-css :tailwind-md3])
-(def ^:private wave0-components [:surface :swatch])
+(def ^:private foundation-components [:surface :swatch])
 
-(def ^:private wave-a-gems
+(def ^:private utility-components
   #{:icon-button :copy-button :spinner :skeleton :empty-state
     :divider :skip-link :disclosure :theme-switcher})
 
-(def ^:private wave-b-p0
+(def ^:private forms-overlays-components
   #{:checkbox :checkbox-group :radio-group :switch :pagination :file-upload
     :popover :dropdown-menu :tooltip :toast-viewport :toast-item :combobox})
 
-(def ^:private wave-6-p1
+(def ^:private widgets-components
   #{:accordion :breadcrumb :avatar :slider :tag-input :toggle-group
     :inline-edit :command-palette :date-picker :tree-view :stepper :sheet})
 
-(def ^:private wave-7-p2
+(def ^:private data-ux-components
   #{:virtual-list :diff-viewer :markdown-view :stat-kpi :chart-shell
     :context-menu :toolbar :scroll-area :form-controller})
 
-(def ^:private wave-a-slot-additions
+(def ^:private required-slot-additions
   {:controls #{:helper}
    :alert #{:dismiss}
    :table #{:root :sort-icon :empty}
@@ -86,7 +86,7 @@
 (deftest built-in-skins-valid-test
   (testing "all built-in skins resolve valid slot maps"
     (doseq [skin built-in-skins
-            comp-id wave0-components]
+            comp-id foundation-components]
       (let [slots (style/resolve-slots {:skin skin} comp-id {})]
         (is (style/valid-slot-map? slots))
         (is (contains? slots :root))))))
@@ -98,8 +98,9 @@
                                 :surface {})))))
 
 (deftest required-new-components-registered-test
-  (testing "all Wave A, B P0, 6 P1, and 7 P2 exist in all 3 skins"
-    (let [expected (cset/union wave-a-gems wave-b-p0 wave-6-p1 wave-7-p2)]
+  (testing "all utility, form, overlay, widget, and data exist in all 3 skins"
+    (let [expected (cset/union utility-components forms-overlays-components
+                               widgets-components data-ux-components)]
       (doseq [skin built-in-skins]
         (is (cset/subset? expected (registered-components skin))
             (str "Missing components in " skin))))))
@@ -122,10 +123,10 @@
         (is (= (:tailwind-md3 keysets) (:unstyled keysets))
             (str "slot mismatch tailwind vs unstyled on " comp-id))))))
 
-(deftest wave-a-existing-slots-test
-  (testing "Wave A slot additions exist in all 3 skins"
+(deftest required-existing-slots-test
+  (testing "Required slot additions exist in all 3 skins"
     (doseq [skin built-in-skins
-            [comp-id req-slots] wave-a-slot-additions]
+            [comp-id req-slots] required-slot-additions]
       (let [actual (set (keys (style/resolve-skin skin comp-id {})))]
         (is (cset/subset? req-slots actual)
             (str skin " " comp-id " missing "
