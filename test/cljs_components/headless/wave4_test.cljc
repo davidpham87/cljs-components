@@ -60,7 +60,11 @@
       (is (true? (:disabled t-off))))
     (is (= 10.0 (ctrl/clamp-range-val 99 {:control/min 0 :control/max 10})))
     (is (= 0.0 (ctrl/clamp-range-val -5 {:control/min 0 :control/max 10})))
-    (is (= 50.0 (ctrl/clamp-range-val 50 {})))))
+    (is (= 50.0 (ctrl/clamp-range-val 50 {})))
+    (is (nil? (ctrl/parse-range-value "NaN" 1 0 10)))
+    (is (nil? (ctrl/parse-range-value "Infinity" 1 0 10)))
+    (is (nil? (ctrl/parse-range-value "-Infinity" 1 0 10)))
+    (is (= 5 (ctrl/parse-range-value "5" 1 0 10)))))
 
 (deftest overlay-adjacent-items-test
   (testing "adjacent-item-id wraps around and build-prev-next-ids handles size"

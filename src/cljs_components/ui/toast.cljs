@@ -82,7 +82,8 @@
        (item-actions slots item action-fn on-dismiss)])))
 
 (defn- render-viewport
-  [{:toast/keys [items] :as st} {:toast/keys [item-slots item-slot-mode] :as props}
+  [{:toast/keys [items] :as st}
+   {:toast/keys [item-slots item-slot-mode] :as props}
    handlers]
   (let [slots (style/resolve-slots props :toast-viewport st)
         item-props (cond-> (merge (select-keys props [:skin :on-action])

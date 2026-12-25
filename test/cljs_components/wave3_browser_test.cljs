@@ -163,7 +163,7 @@
                        #js {:once true})))
 
 (deftest modal-dialog-native-lifecycle-test
-  (testing "modal-dialog uses native showModal, h1 title, and resets returnValue"
+  (testing "modal-dialog uses showModal, h1 title, and resets returnValue"
     (async done
       (let [{:keys [el root]} (ensure-mount!)]
         (render-sync! root

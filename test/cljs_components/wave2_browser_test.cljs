@@ -154,8 +154,9 @@
                        [dd/key-value-list {:skin skin :kv/items [["A" "1"]]}]
                        [code-view/code-pre {:skin skin
                                             :code/text "{:k 1}"}]])
-        (is (= "alert" (.getAttribute (.querySelector el "[data-tone=\"danger\"]")
-                                      "role")))
+        (is (= "alert"
+               (.getAttribute (.querySelector el "[data-tone=\"danger\"]")
+                              "role")))
         (is (= "40" (.getAttribute (.querySelector el "[role=\"progressbar\"]")
                                    "aria-valuenow")))
         (is (some? (.querySelector el "dl dt")))

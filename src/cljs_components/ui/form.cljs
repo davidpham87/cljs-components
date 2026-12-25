@@ -42,11 +42,17 @@
      (when req?
        [:span {:aria-hidden "true"} " *"])]))
 
+(defn- select-error
+  [slots id err-first]
+  (when err-first
+    [:div (style/slot-attrs slots :error nil
+                            {:id (sel/error-id id) :role "alert"})
+     (str (:error/message err-first))]))
+
 (defn- render-select-body
   [{:select/keys [errors id] :as st} norm-opts on-chg
    {:select/keys [helper] :as props}]
   (let [slots (style/resolve-slots props :select st)
-        err-first (first errors)
         s-state {:data-state (select-data-state st props)}
         extras (apply dissoc props select-prop-keys)
         in-attrs (merge extras (style/slot-attrs slots :input s-state)
@@ -58,11 +64,7 @@
        [:div (style/slot-attrs slots :helper nil {:id (sel/helper-id id)})
         helper])
      (into [:select in-attrs] (render-options norm-opts))
-     (when err-first
-       (let [{:error/keys [message]} err-first]
-         [:div (style/slot-attrs slots :error nil
-                                 {:id (sel/error-id id) :role "alert"})
-          (str message)]))]))
+     (select-error slots id (first errors))]))
 
 (defn- select-reframe
   [rf-id norm-opts {:select/keys [value error] :as props}]

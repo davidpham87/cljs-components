@@ -186,3 +186,22 @@
            (= v2 (:input/value s1))
            (= v2 (:input/committed-value s1))
            (false? (:input/dirty? s1))))))
+
+(deftest commit-debounced-guards-test
+  (testing "commit-debounced skips stale, composing, and non-pending states"
+    (let [props {:input/id "deb" :input/value "a" :input/debounce-ms 100}
+          s0 (ti/init-state props)
+          {:keys [state]} (ti/on-change s0 "ab" props)
+          ok (ti/commit-debounced state "ab")
+          stale (ti/commit-debounced state "a")
+          comp-st (ti/on-composition-start state)
+          composing (ti/commit-debounced comp-st "ab")
+          cleared (:state (ti/clear state props))
+          after-clr (ti/commit-debounced cleared "ab")]
+      (is (= [[:fx/emit-commit "ab"]] (:effects ok)))
+      (is (false? (get-in ok [:state :input/dirty?])))
+      (is (false? (get-in ok [:state :input/debounce-pending?])))
+      (is (empty? (:effects stale)))
+      (is (true? (get-in stale [:state :input/debounce-pending?])))
+      (is (empty? (:effects composing)))
+      (is (empty? (:effects after-clr))))))

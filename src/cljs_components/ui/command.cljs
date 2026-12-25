@@ -80,18 +80,20 @@
        (when (fn? (.-close (.-currentTarget e)))
          (.close (.-currentTarget e)))))})
 
+(defn- palette-dialog-attrs
+  [slots {:command/keys [open?] :as st} props on-close input-ref pressed-out]
+  (merge (style/slot-attrs slots :dialog nil (cmd/build-dialog-attrs st props))
+         {:ref #(sync-dialog! % open? input-ref) :on-close on-close}
+         (light-dismiss-attrs pressed-out)))
+
 (defn- render-palette-dom
-  [{:command/keys [open? query recent-ids] :as st} items
+  [{:command/keys [query recent-ids] :as st} items
    {:keys [on-close on-query on-key-down on-select]} props
    input-ref pressed-out]
   (let [slots (style/resolve-slots props :command-palette st :dialog)
-        vis (cmd/filter-items items query recent-ids)
-        groups (cmd/group-items vis)
-        d-attrs (merge (style/slot-attrs slots :dialog nil
-                                         (cmd/build-dialog-attrs st props))
-                       {:ref #(sync-dialog! % open? input-ref)
-                        :on-close on-close}
-                       (light-dismiss-attrs pressed-out))]
+        groups (cmd/group-items (cmd/filter-items items query recent-ids))
+        d-attrs (palette-dialog-attrs slots st props on-close
+                                      input-ref pressed-out)]
     [:dialog d-attrs
      [:div (style/slot-attrs slots :panel)
       [:div (style/slot-attrs slots :input-wrap)

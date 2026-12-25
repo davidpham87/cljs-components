@@ -166,7 +166,7 @@
           (is (str/includes? (.-value ta) "{:ok true}")))))))
 
 (deftest on-key-down-composition-test
-  (testing "caller :on-key-down intercepts Cmd/Ctrl+Enter without dropping Enter commit"
+  (testing "caller :on-key-down intercepts Ctrl+Enter, keeps Enter commit"
     (let [{:keys [el root]} (ensure-mount!)
           seen (atom [])
           commits (atom [])

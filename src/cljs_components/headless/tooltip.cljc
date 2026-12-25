@@ -57,14 +57,16 @@
 (defn- schedule-or-open
   [{:tooltip/keys [open-delay-ms] :as state}]
   (if (pos? open-delay-ms)
-    {:state state :effects [[:fx/cancel-close] [:fx/schedule-open open-delay-ms]]}
+    {:state state
+     :effects [[:fx/cancel-close] [:fx/schedule-open open-delay-ms]]}
     {:state (assoc state :tooltip/open? true)
      :effects [[:fx/cancel-open] [:fx/cancel-close]]}))
 
 (defn- schedule-or-close
   [{:tooltip/keys [close-delay-ms] :as state}]
   (if (pos? close-delay-ms)
-    {:state state :effects [[:fx/cancel-open] [:fx/schedule-close close-delay-ms]]}
+    {:state state
+     :effects [[:fx/cancel-open] [:fx/schedule-close close-delay-ms]]}
     {:state (assoc state :tooltip/open? false)
      :effects [[:fx/cancel-open] [:fx/cancel-close]]}))
 

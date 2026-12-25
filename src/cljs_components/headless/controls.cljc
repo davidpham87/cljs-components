@@ -65,9 +65,12 @@
   [raw step min-v max-v]
   (let [s (str/trim (str (or raw "")))]
     (when-not (str/blank? s)
-      (let [parsed #?(:clj (try (Double/parseDouble s) (catch Exception _ nil))
+      (let [parsed #?(:clj (try
+                              (let [n (Double/parseDouble s)]
+                                (when (Double/isFinite n) n))
+                              (catch Exception _ nil))
                       :cljs (let [n (js/Number s)]
-                              (when (and (js/Number.isFinite n)) n)))]
+                              (when (js/Number.isFinite n) n)))]
         (when (some? parsed)
           (let [clamped (clamp-range parsed min-v max-v)]
             (if (integer? step) (long (Math/round clamped)) clamped)))))))

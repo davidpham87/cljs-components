@@ -148,17 +148,10 @@
 (rf/reg-event-fx
  ::commit-debounced
  (fn [{:keys [db]} [_ id value on-commit rf-event]]
-   (let [path (instance-path id)
-         st (get-in db path)]
-     (if st
-       (let [s1 (assoc st
-                       :input/committed-value value
-                       :input/dirty? false
-                       :input/debounce-pending? false)]
-         (emit-commit-fx {:db (assoc-in db path s1)}
-                         value
-                         {:on-commit on-commit :rf/event rf-event}))
-       {}))))
+   (if-let [st (get-in db (instance-path id))]
+     (let [props {:on-commit on-commit :rf/event rf-event}]
+       (effects->rf-map db id props (ti/commit-debounced st value)))
+     {})))
 
 (rf/reg-event-fx
  ::dispose

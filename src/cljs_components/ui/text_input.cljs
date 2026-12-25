@@ -32,9 +32,11 @@
           (js/setTimeout
            (fn []
              (reset! timer-atom nil)
-             (swap! state-atom assoc :input/committed-value val
-                    :input/dirty? false :input/debounce-pending? false)
-             (when-let [f (:on-commit props)] (f val)))
+             (let [{:keys [state effects]}
+                   (ti/commit-debounced @state-atom val)]
+               (reset! state-atom state)
+               (doseq [fx effects]
+                 (run-local-effect! timer-atom state-atom props nil fx))))
            ms)))
 
 (defn- run-local-effect!

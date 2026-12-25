@@ -102,19 +102,21 @@
                       :controls/specs (take 2 sample-specs)
                       :controls/defaults {:gain 5 :enabled true}
                       :skin :tailwind-md3}])
-      (flush-ui! #(.click (.querySelector el "button[aria-label='Fill window']")))
+      (flush-ui! #(.click (.querySelector
+                           el "button[aria-label='Fill window']")))
       (is (= "theater" (.getAttribute (.querySelector el "[data-stage-mode]")
                                       "data-stage-mode")))
-      (flush-ui! #(.click (.querySelector el
-                                          "button[aria-controls='w4o-controls-drawer']")))
+      (flush-ui!
+       #(.click (.querySelector
+                 el "button[aria-controls='w4o-controls-drawer']")))
       (is (some? (.querySelector el "#w4o-controls-drawer")))
       (flush-ui! #(.click (.querySelector el
                                           "button[aria-label='Pause']")))
       (is (= true (get-in @rf-db/app-db
                           [:cljs-components/state :overlay :w4-ov
                            :overlay/paused?])))
-      (flush-ui! #(.click (.querySelector el
-                                          "button[aria-label='Exit fullscreen']")))
+      (flush-ui!
+       #(.click (.querySelector el "button[aria-label='Exit fullscreen']")))
       (is (= "normal" (.getAttribute (.querySelector el "[data-stage-mode]")
                                      "data-stage-mode")))
       (is (nil? (.querySelector el "#w4o-controls-drawer"))))))

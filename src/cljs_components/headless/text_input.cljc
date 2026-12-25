@@ -268,6 +268,15 @@
          :input/dirty? false
          :input/debounce-pending? false))
 
+(defn commit-debounced
+  "Commits a debounced value only when pending, not composing, and current."
+  [{:input/keys [debounce-pending? composing?] cur-val :input/value :as state}
+   value]
+  (if (and debounce-pending? (not composing?) (= cur-val value))
+    {:state (mark-committed state value)
+     :effects [[:fx/emit-commit value]]}
+    {:state state :effects []}))
+
 (defn on-blur
   "Marks touched, validates on blur policy, and flushes pending commits."
   [{:input/keys [draft] :as state} {:input/keys [commit-on] :as props}]

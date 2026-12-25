@@ -128,15 +128,14 @@
         (set-css-vars! root-style vars)))))
 
 (defn- theme-event-fx
-  [db theme-key persist? {:theme/keys [storage-key] :as opts}]
-  (let [skey (or storage-key
-                 (:storage-key @theme-state)
-                 default-storage-key)
+  [db env theme-key persist? {:theme/keys [storage-key]}]
+  (let [prefers-dark? (boolean (:prefers-dark? env))
+        skey (or storage-key (:storage-key env) default-storage-key)
         chosen (if (palettes/valid-theme-key? theme-key)
                  theme-key
                  :system)
-        eff (palettes/resolve-theme-key chosen (system-prefers-dark?))
-        palette (palettes/palette-by-id eff (system-prefers-dark?))]
+        eff (palettes/resolve-theme-key chosen prefers-dark?)
+        palette (palettes/palette-by-id eff prefers-dark?)]
     {:db (assoc-in db state-path chosen)
      ::apply {:theme/id chosen
               :theme/effective-id eff
@@ -145,17 +144,26 @@
               :theme/storage-key skey
               :theme/css-vars (palettes/derive-cc-vars palette)}}))
 
+(rf/reg-cofx
+ ::system-env
+ (fn [cofx _]
+   (assoc cofx ::system-env
+          {:prefers-dark? (system-prefers-dark?)
+           :storage-key (:storage-key @theme-state)})))
+
 (rf/reg-fx ::apply apply-theme-fx!)
 
 (rf/reg-event-fx
  ::set
- (fn [{:keys [db]} [_ theme-key opts]]
-   (theme-event-fx db theme-key true opts)))
+ [(rf/inject-cofx ::system-env)]
+ (fn [{:keys [db] env ::system-env} [_ theme-key opts]]
+   (theme-event-fx db env theme-key true opts)))
 
 (rf/reg-event-fx
  ::sync
- (fn [{:keys [db]} [_ theme-key opts]]
-   (theme-event-fx db theme-key false opts)))
+ [(rf/inject-cofx ::system-env)]
+ (fn [{:keys [db] env ::system-env} [_ theme-key opts]]
+   (theme-event-fx db env theme-key false opts)))
 
 (rf/reg-sub
  ::current
