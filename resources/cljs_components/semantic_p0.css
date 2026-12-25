@@ -129,6 +129,7 @@
 @media (prefers-reduced-motion: reduce) {
   .cc-spinner-ring, .cc-progress-fill-indeterminate,
   .cc-skeleton-circle, .cc-skeleton-rect, .cc-skeleton-line { animation: none; }
+  .cc-copy-btn { transition: none; }
 }
 
 .cc-empty-state {

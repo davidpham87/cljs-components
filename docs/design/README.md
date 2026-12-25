@@ -34,6 +34,10 @@ state management, and visual styling.
 | Wave 2 | Core form, action, and display primitives | Complete |
 | Wave 3 | Layout, tabs, navigation, and modal dialog primitives | Complete |
 | Wave 4 | Data-driven controls, inspector, and fullscreen overlay | Complete |
+| Gate 0 | Standalone `:tailwind-md3`, `roving`, `util.dom`, gems | Complete |
+| Wave 5 | P0 forms, pagination, upload, overlays, `combobox` | Complete |
+| Wave 6 | P1 inputs, `command`, `date-picker`, `tree`, `sheet` | Complete |
+| Wave 7 | P2 data, content, UX, resizable `split-view` (73) | Complete |
 
 ## Core Principle
 

@@ -113,8 +113,8 @@ app-specific routing and MUST remain in their host repositories:
   `style/core.cljc`, and 3 skins (`:unstyled`, `:semantic-css`,
   `:tailwind-md3`).
 - Wire Shadow-cljs `:browser-test` + Playwright headless Chromium runner.
-- Wire self-hosted `:sketchbook` shell (`dev/cljs_components/sketchbook/*`).
-- *Exit gate*: Theme tests pass in JVM & browser; Sketchbook compiles and
+- Wire Storybook 11 (`@storybook/react-vite` + shadow-cljs `:esm` bridge).
+- *Exit gate*: Theme tests pass in JVM & browser; Storybook compiles and
   renders in headless Chromium with zero console errors.
 
 ### Wave 1: Flagship Text Input Family (Shipped)

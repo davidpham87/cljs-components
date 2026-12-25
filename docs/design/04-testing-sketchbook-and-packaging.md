@@ -92,13 +92,20 @@ Unused backend template deps (`http-kit`, `org.babashka/json`,
                  {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
    :exec-fn     cognitect.test-runner.api/test}
   :shadow-cljs
-  {:extra-deps {thheller/shadow-cljs {:mvn/version "3.5.14"}}
-   :main-opts  ["-m" "shadow.cljs.devtools.cli"]}}}
+  {:extra-deps {thheller/shadow-cljs {:mvn/version "3.6.0"}}}
+  :nrepl
+  {:extra-deps {nrepl/nrepl       {:mvn/version "1.8.0"}
+                cider/cider-nrepl {:mvn/version "0.64.1"}}
+   :main-opts  ["-m" "nrepl.cmdline"
+                "--middleware"
+                "[cider.nrepl/cider-middleware]"]}}}
 ```
 
 *Why keep `reagent` / `re-frame` in `:cljs`?* Consumers control their
 exact React/Reagent/Re-frame versions while pure `.cljc` headless
-namespaces remain usable from JVM Clojure and Babashka without JS deps.
+namespaces remain usable from JVM Clojure (and Babashka with
+`metosin/malli` supplied via `-Sdeps` or `~/.babashka/bb.edn`) without
+JS deps.
 
 ### 3.2 Consuming `cljs-components` in Future Projects
 
@@ -121,7 +128,8 @@ namespaces remain usable from JVM Clojure and Babashka without JS deps.
 ### 3.3 CI Workflow (`.github/workflows/ci.yml`)
 
 CI runs:
-1. JVM `.cljc` unit + PBT tests (`clojure -X:test`).
-2. Tailwind CSS build (`npm run css:build`).
-3. Shadow-cljs `:browser-test` + headless Playwright Chromium runner.
-4. Shadow-cljs `:storybook` + `storybook build` + smoke verifier.
+1. Semantic CSS class parity (`bb scripts/check-css-parity.clj`).
+2. JVM `.cljc` unit + PBT tests (`clojure -X:test`).
+3. Tailwind CSS build (`npm run css:build`).
+4. Shadow-cljs `:browser-test` + headless Playwright Chromium runner.
+5. Shadow-cljs `:storybook` + `storybook build` + smoke verifier.

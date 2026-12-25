@@ -16,13 +16,17 @@
   []
   (->> (files-with-ext "src/cljs_components/style" "cljc")
        (filter #(str/includes? % "semantic_css"))
-       (mapcat #(re-seq #"\bcc-[a-z0-9-]+" (slurp %)))
+       (mapcat #(re-seq #"(?<!--)\bcc-[a-z0-9-]+" (slurp %)))
        set))
+
+(defn- strip-css-comments
+  [s]
+  (str/replace s #"(?s)/\*.*?\*/" ""))
 
 (defn- defined-cc-classes
   []
   (->> (files-with-ext "resources/cljs_components" "css")
-       (mapcat #(re-seq #"\.(cc-[a-z0-9-]+)" (slurp %)))
+       (mapcat #(re-seq #"\.(cc-[a-z0-9-]+)" (strip-css-comments (slurp %))))
        (map second)
        set))
 
