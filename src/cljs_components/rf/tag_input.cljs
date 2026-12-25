@@ -1,17 +1,14 @@
 (ns cljs-components.rf.tag-input
   "Opt-in isolated Re-frame state slice for tag-input instances."
   (:require [cljs-components.headless.tag-input :as ti]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :tag-input id])
+  (fx/instance-path :tag-input id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-state
   [db id props]

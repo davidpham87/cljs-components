@@ -1,11 +1,12 @@
 (ns cljs-components.rf.combobox
   "Opt-in isolated Re-frame state slice for combobox components."
   (:require [cljs-components.headless.combobox :as cb]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :combobox id])
+  (fx/instance-path :combobox id))
 
 (defn- ensure-state
   [db id props]
@@ -14,25 +15,9 @@
                             :combobox/id (or (:combobox/id props)
                                              (str id))))))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
-
-(rf/reg-fx
- ::focus-input
- (fn [dom-id]
-   (when (and dom-id (exists? js/document))
-     (when-let [el (.getElementById js/document dom-id)]
-       (when (fn? (.-focus el))
-         (.focus el))))))
-
-(rf/reg-fx
- ::prevent-default
- (fn [dom-evt]
-   (when (and dom-evt (fn? (.-preventDefault dom-evt)))
-     (.preventDefault dom-evt))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
+(rf/reg-fx ::focus-input fx/focus-input!)
+(rf/reg-fx ::prevent-default fx/prevent-default!)
 
 (defn- apply-effects
   [db id props {:keys [state effects]}]

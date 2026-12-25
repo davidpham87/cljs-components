@@ -1,17 +1,14 @@
 (ns cljs-components.rf.toggle-group
   "Opt-in isolated Re-frame state slice for toggle-group instances."
   (:require [cljs-components.headless.toggle-group :as tg]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :toggle-group id])
+  (fx/instance-path :toggle-group id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-state
   [db id props]

@@ -4,6 +4,7 @@
             [cljs-components.headless.menu :as menu]
             [cljs-components.rf.context-menu :as rf-cm]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
@@ -19,10 +20,8 @@
 
 (defn- focus-item!
   [menu-id item-id]
-  (when (and item-id (exists? js/document))
-    (when-let [el (.getElementById js/document
-                                   (menu/item-dom-id menu-id item-id))]
-      (when (fn? (.-focus el)) (.focus el)))))
+  (when item-id
+    (dom/focus-by-id! (menu/item-dom-id menu-id item-id))))
 
 (defn- focus-target!
   [target-ref]
@@ -81,8 +80,7 @@
                target-ref (atom nil)
                outside-fn (atom nil)]
     (detach-outside! @outside-fn)
-    (reset! outside-fn (when open?
-                         (attach-outside! root-ref on-close)))
+    (reset! outside-fn (when open? (attach-outside! root-ref on-close)))
     (let [slots (style/resolve-slots props :context-menu st)
           ds {:data-state (if open? "open" "closed")}]
       [:div (merge (style/slot-attrs slots :root ds)
@@ -118,7 +116,7 @@
   (.preventDefault e)
   (rf/dispatch-sync [::rf-cm/open-at rf-id items (.-clientX e) (.-clientY e)
                      (viewport-bounds) props])
-  (js/setTimeout #(focus-item! id (first (menu/enabled-ids items))) 0))
+  (dom/after-render! #(focus-item! id (first (menu/enabled-ids items)))))
 
 (defn- rf-target-key!
   [rf-id {:menu/keys [id] :as st} items props ^js e]
@@ -129,7 +127,7 @@
       (.preventDefault e)
       (rf/dispatch-sync [::rf-cm/open-at rf-id items 16 16
                          (viewport-bounds) props])
-      (js/setTimeout #(focus-item! id focus-id) 0))))
+      (dom/after-render! #(focus-item! id focus-id)))))
 
 (defn- rf-handlers
   [rf-id st items props]
@@ -163,7 +161,7 @@
   (let [{:menu/keys [id active-id] :as nxt}
         (swap! st-atom cm/open-at items (.-clientX e) (.-clientY e)
                (viewport-bounds))]
-    (js/setTimeout #(focus-item! id active-id) 0)))
+    (dom/after-render! #(focus-item! id active-id))))
 
 (defn- local-target-key!
   [st-atom items ^js e]
@@ -173,10 +171,9 @@
     (when prevent-default?
       (.preventDefault e)
       (reset! st-atom state)
-      (js/setTimeout
+      (dom/after-render!
        #(let [{:menu/keys [id]} @st-atom]
-          (focus-item! id focus-id))
-       0))))
+          (focus-item! id focus-id))))))
 
 (defn- local-handlers
   [st-atom items props]

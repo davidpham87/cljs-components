@@ -3,6 +3,7 @@
   (:require [cljs-components.headless.accordion :as acc]
             [cljs-components.rf.accordion :as rf-acc]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
@@ -13,10 +14,8 @@
 
 (defn- focus-trigger!
   [acc-id item-id]
-  (when (and (some? item-id) (exists? js/document))
-    (when-let [^js el (.getElementById js/document
-                                       (acc/trigger-dom-id acc-id item-id))]
-      (.focus el))))
+  (when (some? item-id)
+    (dom/focus-by-id! (acc/trigger-dom-id acc-id item-id))))
 
 (defn- render-item
   [slots st {iid :item/id :item/keys [title content] :as item}

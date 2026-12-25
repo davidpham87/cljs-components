@@ -208,10 +208,11 @@
     (if (empty? text)
       []
       (let [chunks (vec (re-seq json-re text))]
-        (vec (map-indexed
-              (fn [i chunk]
-                {:tok/type (classify-json chunks i chunk) :tok/text chunk})
-              chunks))))))
+        (into []
+              (map-indexed
+               (fn [i chunk]
+                 {:tok/type (classify-json chunks i chunk) :tok/text chunk}))
+              chunks)))))
 
 (defmethod tokenize-format :latex
   [_ src]

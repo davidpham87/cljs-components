@@ -3,15 +3,14 @@
   (:require [cljs-components.headless.menu :as menu]
             [cljs-components.rf.menu :as rf-menu]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
 (defn- focus-item!
   [menu-id item-id]
-  (when (and item-id (exists? js/document))
-    (when-let [el (.getElementById js/document
-                                   (menu/item-dom-id menu-id item-id))]
-      (when (fn? (.-focus el)) (.focus el)))))
+  (when item-id
+    (dom/focus-by-id! (menu/item-dom-id menu-id item-id))))
 
 (defn- focus-trigger!
   [trigger-ref]
@@ -169,7 +168,7 @@
       (reset! st-atom state)
       (when focus-id
         (let [{:menu/keys [id]} @st-atom]
-          (schedule-focus! t-atom id focus-id)))))
+          (schedule-focus! t-atom id focus-id))))))
 
 (defn- local-menu-key!
   [st-atom items props ^js e trigger-ref]

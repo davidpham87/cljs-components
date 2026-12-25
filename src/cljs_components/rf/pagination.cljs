@@ -1,17 +1,14 @@
 (ns cljs-components.rf.pagination
   "Opt-in isolated Re-frame state slice for pagination instances."
   (:require [cljs-components.headless.pagination :as pg]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :pagination id])
+  (fx/instance-path :pagination id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-state
   [db id props]

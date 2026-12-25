@@ -3,15 +3,14 @@
   (:require [cljs-components.headless.radio-group :as rg]
             [cljs-components.rf.radio-group :as rf-rg]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
 (defn- focus-radio!
   [group-id opt-key]
-  (when (and opt-key (exists? js/document))
-    (when-let [^js el (.getElementById js/document
-                                       (rg/option-dom-id group-id opt-key))]
-      (.focus el))))
+  (when opt-key
+    (dom/focus-by-id! (rg/option-dom-id group-id opt-key))))
 
 (defn- option-input-attrs
   [slots st norm-opts opt s-attr on-select on-key props]

@@ -4,15 +4,14 @@
             [cljs-components.headless.tabs :as h-tabs]
             [cljs-components.rf.tabs :as rf-tabs]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
 (defn- focus-tab!
   [group-id tab-id]
-  (when (and tab-id (exists? js/document))
-    (when-let [el (.getElementById js/document
-                                   (h-tabs/tab-dom-id group-id tab-id))]
-      (.focus el))))
+  (when tab-id
+    (dom/focus-by-id! (h-tabs/tab-dom-id group-id tab-id))))
 
 (defn- maybe-notify-active
   [{:keys [on-change]} old-id new-id]

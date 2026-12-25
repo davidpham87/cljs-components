@@ -2,14 +2,13 @@
   "Thin Reagent WAI-ARIA toolbar adapter composing headless.roving."
   (:require [cljs-components.headless.toolbar :as tb]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [reagent.core :as r]))
 
 (defn- focus-btn!
   [toolbar-id item-id]
-  (when (and item-id (exists? js/document))
-    (when-let [el (.getElementById js/document
-                                   (tb/item-dom-id toolbar-id item-id))]
-      (when (fn? (.-focus el)) (.focus el)))))
+  (when item-id
+    (dom/focus-by-id! (tb/item-dom-id toolbar-id item-id))))
 
 (defn- render-item
   [slots st {:item/keys [id disabled? label] :as item} on-action on-focus]

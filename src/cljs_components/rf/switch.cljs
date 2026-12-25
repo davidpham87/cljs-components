@@ -1,17 +1,14 @@
 (ns cljs-components.rf.switch
   "Opt-in isolated Re-frame state slice for switch instances."
   (:require [cljs-components.headless.switch :as sw]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :switch id])
+  (fx/instance-path :switch id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-state
   [db id props]

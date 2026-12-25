@@ -8,9 +8,10 @@
   "cljs-components/theme")
 
 (def ^:private state-path [:cljs-components/state :theme])
-(defonce ^:private active-theme (atom :system))
-(defonce ^:private active-storage-key (atom default-storage-key))
-(defonce ^:private listeners-installed? (atom false))
+(defonce ^:private theme-state
+  (atom {:theme :system
+         :storage-key default-storage-key
+         :listeners-installed? false}))
 
 (defn system-prefers-dark?
   "True when the browser prefers a dark color scheme."
@@ -64,16 +65,21 @@
 
 (defn- handle-storage-event
   [^js e]
-  (when (= (.-key e) @active-storage-key)
-    (let [raw (.-newValue e)
-          kw (if raw (keyword raw) :system)]
-      (when (palettes/valid-theme-key? kw)
-        (rf/dispatch [::sync kw {:theme/storage-key @active-storage-key}])))))
+  (let [skey (:storage-key @theme-state)]
+    (when (= (.-key e) skey)
+      (let [raw (.-newValue e)
+            kw (if raw (keyword raw) :system)]
+        (when (palettes/valid-theme-key? kw)
+          (rf/dispatch [::sync kw {:theme/storage-key skey}]))))))
+
+(defn- claim-listeners!
+  []
+  (let [[prev _] (swap-vals! theme-state assoc :listeners-installed? true)]
+    (not (:listeners-installed? prev))))
 
 (defn- install-listeners!
   []
-  (when (and (exists? js/window)
-             (compare-and-set! listeners-installed? false true))
+  (when (and (exists? js/window) (claim-listeners!))
     (try
       (.addEventListener js/window "storage" handle-storage-event)
       (when (fn? (.-matchMedia js/window))
@@ -82,15 +88,16 @@
             (.addEventListener
              mql "change"
              (fn [_]
-               (when (= :system @active-theme)
-                 (rf/dispatch
-                  [::sync :system
-                   {:theme/storage-key @active-storage-key}])))))))
+               (let [{:keys [theme storage-key]} @theme-state]
+                 (when (= :system theme)
+                   (rf/dispatch
+                    [::sync :system
+                     {:theme/storage-key storage-key}]))))))))
       (catch :default _ nil))))
 
 (defn- resolve-fx-payload
   [{:theme/keys [id effective-id css-vars persist? storage-key]}]
-  (let [skey (or storage-key @active-storage-key default-storage-key)
+  (let [skey (or storage-key (:storage-key @theme-state) default-storage-key)
         persisted (when (nil? persist?) (read-persisted-theme skey))
         raw-id (if (some? persisted) persisted (or id :system))
         chosen (if (palettes/valid-theme-key? raw-id) raw-id :system)
@@ -108,8 +115,7 @@
   "Applies color-scheme meta, data-theme, CSS vars, and optional persistence."
   [{:theme/keys [persist?] :as payload}]
   (let [{:keys [skey chosen eff vars scheme]} (resolve-fx-payload payload)]
-    (reset! active-theme chosen)
-    (reset! active-storage-key skey)
+    (swap! theme-state assoc :theme chosen :storage-key skey)
     (when (true? persist?)
       (persist-theme! skey chosen))
     (install-listeners!)
@@ -124,7 +130,7 @@
 (defn- theme-event-fx
   [db theme-key persist? {:theme/keys [storage-key] :as opts}]
   (let [skey (or storage-key
-                 @active-storage-key
+                 (:storage-key @theme-state)
                  default-storage-key)
         chosen (if (palettes/valid-theme-key? theme-key)
                  theme-key

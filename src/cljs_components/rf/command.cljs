@@ -1,11 +1,12 @@
 (ns cljs-components.rf.command
   "Opt-in isolated Re-frame state slice for command palette."
   (:require [cljs-components.headless.command :as cmd]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :command-palette id])
+  (fx/instance-path :command-palette id))
 
 (defn- ensure-state
   [db id props]
@@ -14,6 +15,7 @@
                              :command/id (or (:command/id props)
                                              (str id))))))
 
+;; Keeps 2-arg (callback item-id item) contract distinct from 1-arg fx.
 (rf/reg-fx
  ::invoke-callback
  (fn [{:keys [callback item-id item]}]

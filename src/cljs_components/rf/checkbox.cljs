@@ -1,21 +1,18 @@
 (ns cljs-components.rf.checkbox
   "Opt-in isolated Re-frame state slices for checkbox and checkbox-group."
   (:require [cljs-components.headless.checkbox :as cb]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- cb-path
   [id]
-  [:cljs-components/state :checkbox id])
+  (fx/instance-path :checkbox id))
 
 (defn- group-path
   [id]
-  [:cljs-components/state :checkbox-group id])
+  (fx/instance-path :checkbox-group id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-cb-state
   [db id props]

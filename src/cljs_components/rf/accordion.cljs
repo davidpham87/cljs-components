@@ -1,17 +1,14 @@
 (ns cljs-components.rf.accordion
   "Opt-in isolated Re-frame state slice for accordion instances."
   (:require [cljs-components.headless.accordion :as acc]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :accordion id])
+  (fx/instance-path :accordion id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-state
   [db id props]

@@ -1,17 +1,14 @@
 (ns cljs-components.rf.select
   "Opt-in isolated Re-frame state slice for the select component."
   (:require [cljs-components.headless.select :as sel]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :select id])
+  (fx/instance-path :select id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-state
   [db id props]

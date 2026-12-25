@@ -3,15 +3,14 @@
   (:require [cljs-components.headless.toggle-group :as tg]
             [cljs-components.rf.toggle-group :as rf-tg]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
 (defn- focus-item!
   [gid opt-key]
-  (when (and opt-key (exists? js/document))
-    (when-let [^js el (.getElementById js/document
-                                       (tg/option-dom-id gid opt-key))]
-      (.focus el))))
+  (when opt-key
+    (dom/focus-by-id! (tg/option-dom-id gid opt-key))))
 
 (defn- render-item
   [slots st norm-opts

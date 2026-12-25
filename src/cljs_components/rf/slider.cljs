@@ -1,17 +1,14 @@
 (ns cljs-components.rf.slider
   "Opt-in isolated Re-frame state slice for slider instances."
   (:require [cljs-components.headless.slider :as sl]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :slider id])
+  (fx/instance-path :slider id))
 
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- ensure-state
   [db id props]

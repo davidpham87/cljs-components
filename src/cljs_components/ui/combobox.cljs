@@ -4,14 +4,9 @@
             [cljs-components.rf.combobox :as rf-cb]
             [cljs-components.style.core :as style]
             [cljs-components.ui.text-input :as ui-ti]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
-
-(defn- focus-by-id!
-  [dom-id]
-  (when (and dom-id (exists? js/document))
-    (when-let [el (.getElementById js/document dom-id)]
-      (when (fn? (.-focus el)) (.focus el)))))
 
 (defn- run-local-fx!
   [{:keys [on-select rf/event]} ^js dom-evt [kind a]]
@@ -19,7 +14,7 @@
     :fx/prevent-default (when dom-evt (.preventDefault dom-evt))
     :fx/emit-select (do (when on-select (on-select a))
                         (when event (rf/dispatch (conj event a))))
-    :fx/focus-input (focus-by-id! a)
+    :fx/focus-input (dom/focus-by-id! a)
     nil))
 
 (defn- apply-local!

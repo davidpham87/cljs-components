@@ -100,3 +100,22 @@
           #(when (fn? (.-removeListener mql))
              (.removeListener mql handler)))))
     (fn [] nil)))
+
+(defn focus-by-id!
+  "Focuses the DOM element with dom-id when available; returns boolean."
+  [dom-id]
+  (boolean
+   (when (and dom-id (exists? js/document))
+     (when-let [^js el (.getElementById js/document dom-id)]
+       (when (fn? (.-focus el))
+         (.focus el)
+         true)))))
+
+(defn after-render!
+  "Schedules f after the next frame via rAF, falling back to setTimeout 0."
+  [f]
+  (when (fn? f)
+    (if (and (exists? js/requestAnimationFrame)
+             (fn? js/requestAnimationFrame))
+      (js/requestAnimationFrame (fn [_] (f)))
+      (js/setTimeout f 0))))

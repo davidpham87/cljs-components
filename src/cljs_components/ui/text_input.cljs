@@ -3,6 +3,7 @@
   (:require [cljs-components.headless.text-input :as ti]
             [cljs-components.rf.text-input :as rf-in]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
@@ -44,8 +45,7 @@
     :fx/emit-commit (when-let [f (:on-commit props)] (f a))
     :fx/schedule-debounce (schedule-local-debounce!
                            timer-atom state-atom props a b)
-    :fx/focus-input (when-let [el (and a (.getElementById js/document a))]
-                      (.focus el))
+    :fx/focus-input (dom/focus-by-id! a)
     nil))
 
 (defn- apply-local!

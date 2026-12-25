@@ -112,11 +112,13 @@
 (defn group-items
   "Groups items preserving first-seen group order."
   [items]
-  (let [order (reduce (fn [acc {:item/keys [group]}]
-                        (if (some #(= % group) acc) acc (conj acc group)))
-                      []
-                      (or items []))
-        by-g (group-by :item/group (or items []))]
+  (let [coll (or items [])
+        step (fn [{:keys [seen order] :as acc} {:item/keys [group]}]
+               (if (contains? seen group)
+                 acc
+                 {:seen (conj seen group) :order (conj order group)}))
+        {:keys [order]} (reduce step {:seen #{} :order []} coll)
+        by-g (group-by :item/group coll)]
     (mapv (fn [g] {:group/label g :group/items (vec (get by-g g))}) order)))
 
 (defn init-state

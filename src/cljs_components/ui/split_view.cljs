@@ -3,6 +3,7 @@
   (:require [cljs-components.headless.split-view :as sv]
             [cljs-components.rf.split-view :as rf-sv]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
@@ -11,9 +12,7 @@
   (when-let [next-side (sv/mobile-tab-key-intent side (.-key e))]
     (.preventDefault e)
     (set-tab! next-side)
-    (let [tid (sv/tab-id id next-side)]
-      (when-let [el (.getElementById js/document tid)]
-        (.focus el)))))
+    (dom/focus-by-id! (sv/tab-id id next-side))))
 
 (defn- mobile-tab-bar
   [slots state left-label right-label set-tab!]

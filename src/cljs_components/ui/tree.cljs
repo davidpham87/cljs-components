@@ -3,15 +3,14 @@
   (:require [cljs-components.headless.tree :as tree]
             [cljs-components.rf.tree :as rf-tree]
             [cljs-components.style.core :as style]
+            [cljs-components.util.dom :as dom]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
 (defn- focus-node!
   [tree-id node-id]
-  (when (and node-id (exists? js/document))
-    (when-let [el (.getElementById js/document
-                                   (tree/item-dom-id tree-id node-id))]
-      (when (fn? (.-focus el)) (.focus el)))))
+  (when node-id
+    (dom/focus-by-id! (tree/item-dom-id tree-id node-id))))
 
 (defn- make-row
   [{:node/keys [id children disabled?] :as node} level idx set-size expanded]

@@ -1,13 +1,14 @@
 (ns cljs-components.rf.toast
   "Opt-in isolated Re-frame toast queue with reg-fx timer scheduling."
   (:require [cljs-components.headless.toast :as toast]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defonce ^:private toast-timers (atom {}))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :toast id])
+  (fx/instance-path :toast id))
 
 (defn- ensure-state
   [db id props]
@@ -47,8 +48,7 @@
 (rf/reg-fx
  ::invoke-callback
  (fn [{:keys [callback toast-id]}]
-   (when (fn? callback)
-     (callback toast-id))))
+   (fx/invoke-callback! {:callback callback :value toast-id})))
 
 (defn- apply-effects
   [db id {:keys [state effects]}]

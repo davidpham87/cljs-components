@@ -1,11 +1,12 @@
 (ns cljs-components.rf.form-controller
   "Opt-in isolated Re-frame state slice for form controller."
   (:require [cljs-components.headless.form-controller :as fc]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :form-controller id])
+  (fx/instance-path :form-controller id))
 
 (defn- ensure-state
   [db id props]
@@ -16,8 +17,7 @@
 (rf/reg-fx
  ::invoke-callback
  (fn [{:keys [callback values]}]
-   (when (fn? callback)
-     (callback values))))
+   (fx/invoke-callback! {:callback callback :value values})))
 
 (rf/reg-event-db
  ::init

@@ -1,13 +1,14 @@
 (ns cljs-components.rf.text-input
   "Opt-in isolated Re-frame state slice and FX for the text input family."
   (:require [cljs-components.headless.text-input :as ti]
+            [cljs-components.rf.fx :as fx]
             [re-frame.core :as rf]))
 
 (defonce ^:private debounce-timers (atom {}))
 
 (defn- instance-path
   [id]
-  [:cljs-components/state :text-input id])
+  (fx/instance-path :text-input id))
 
 (defn- cancel-timer!
   [id]
@@ -28,19 +29,8 @@
      (swap! debounce-timers assoc id handle))))
 
 (rf/reg-fx ::cancel-debounce cancel-timer!)
-
-(rf/reg-fx
- ::focus-input
- (fn [dom-id]
-   (when (and dom-id (exists? js/document))
-     (when-let [el (.getElementById js/document dom-id)]
-       (.focus el)))))
-
-(rf/reg-fx
- ::invoke-callback
- (fn [{:keys [callback value]}]
-   (when (fn? callback)
-     (callback value))))
+(rf/reg-fx ::focus-input fx/focus-input!)
+(rf/reg-fx ::invoke-callback fx/invoke-callback!)
 
 (defn- emit-commit-fx
   [fx-map val props]
