@@ -149,6 +149,19 @@
         (is (true? (.-open dlg)))
         (is (= "true" (.getAttribute btn "aria-expanded")))))))
 
+(defn- after-close!
+  [^js dlg f]
+  (let [done? (atom false)
+        finish! (fn []
+                  (when (compare-and-set! done? false true)
+                    (f)))
+        fallback (js/setTimeout finish! 1000)]
+    (.addEventListener dlg "close"
+                       (fn []
+                         (js/clearTimeout fallback)
+                         (js/setTimeout finish! 0))
+                       #js {:once true})))
+
 (deftest modal-dialog-native-lifecycle-test
   (testing "modal-dialog uses native showModal, h1 title, and resets returnValue"
     (async done
@@ -166,15 +179,15 @@
           (is (nil? (.getAttribute dlg "aria-modal")))
           (is (= "md1-title" (.getAttribute dlg "aria-labelledby")))
           (is (= "H1" (.-tagName (.querySelector el "#md1-title"))))
-          (.close dlg "confirm")
-          (js/setTimeout
+          (after-close!
+           dlg
            (fn []
              (is (= "" (.-returnValue dlg)))
              (is (= "confirm" (get-in @rf-db/app-db
                                       [:cljs-components/state :dialog :w3-dlg
                                        :dialog/return-value])))
-             (done))
-           20))))))
+             (done)))
+          (.close dlg "confirm"))))))
 
 (deftest wave3-skin-parity-test
   (testing "tabs render cleanly across :unstyled, :semantic-css, :tailwind-md3"
