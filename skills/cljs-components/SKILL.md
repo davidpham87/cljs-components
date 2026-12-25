@@ -39,7 +39,7 @@ Choose a styling mode in the host app:
   `semantic.css` (which imports `semantic_layout.css`,
   `semantic_controls.css`, `semantic_forms_overlays.css`,
   `semantic_widgets.css`, and `semantic_data_ux.css`; no Tailwind
-  required; 73 skin-registered components).
+  required; 74 skin-registered components).
 - **`:tailwind-md3`**: Standalone — include
   `resources/cljs_components/tokens.css` and a Tailwind v4 `@source`
   directive pointing at the library's `src/` directory (no `semantic.css`
@@ -143,7 +143,7 @@ one pure `.cljc` state machine guaranteeing:
   - `ui.{accordion,breadcrumb,avatar,slider,tag-input,toggle-group}`
   - `ui.{inline-edit,command,date-picker,tree,stepper,sheet}`
   - Skin keys: `:command-palette` (`command`), `:tree-view` (`tree`).
-- **Wave 7 (P2)** (`73` total skin-registered components):
+- **Wave 7 (P2)** (`74` total skin-registered components):
   - `headless.{virtual-list,diff,markdown,stat-kpi}`
   - `headless.{context-menu,toolbar,scroll-area,form-controller}`
   - `rf.{context-menu,form-controller}` (others controlled/local-only)
@@ -154,6 +154,12 @@ one pure `.cljc` state machine guaranteeing:
   - `split-view` resizable accretion: `:split/resizable?`, `:split/pct`,
     `:split/min-pct`, `:split/max-pct`, `rf.split-view/::set-pct`, and
     pointer/keyboard `handle` slot via `--cc-split-pct`.
+- **Icons & Drawer Tree Nav**:
+  - `headless.icon` + `ui.icons` (33 standalone top-level `defn` SVG
+    icons, zero central registry map for Closure/ESM tree-shaking).
+  - `nav-drawer` / `top-bar` recursive `:nav/children` support with
+    `:nav/default-expanded`, `:expanded`, `:on-toggle-expanded`, and
+    `rf.navigation/::{toggle-expanded,set-expanded,expanded}`.
 
 ## 5. Verification Checklist
 

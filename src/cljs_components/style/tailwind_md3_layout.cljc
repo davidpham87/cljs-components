@@ -274,13 +274,22 @@
    :badge tw-badge-pill
    :actions "ml-auto flex items-center gap-2 shrink-0"})
 
+(def ^:private tw-drawer-dialog
+  (str "fixed inset-y-0 left-0 right-auto m-0 p-0 h-dvh w-72 "
+       "max-w-[85dvw] max-h-none border-0 border-r "
+       "border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] "
+       "text-[var(--cc-text-primary)] backdrop:bg-black/45 "
+       "open:flex open:flex-col"))
+
+(def ^:private tw-drawer-toggle
+  (str "inline-flex h-7 w-7 shrink-0 items-center justify-center "
+       "rounded-lg border-0 bg-transparent cursor-pointer "
+       "text-[var(--cc-text-secondary)] hover:bg-[var(--cc-state-hover)] "
+       "hover:text-[var(--cc-text-primary)]"))
+
 (defmethod style/resolve-skin [:tailwind-md3 :nav-drawer]
   [_ _ _]
-  {:dialog (str "fixed inset-y-0 left-0 right-auto m-0 p-0 h-dvh w-72 "
-                "max-w-[85dvw] max-h-none border-0 border-r "
-                "border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] "
-                "text-[var(--cc-text-primary)] backdrop:bg-black/45 "
-                "open:flex open:flex-col")
+  {:dialog tw-drawer-dialog
    :panel "flex flex-col h-full w-full"
    :header (str "flex items-center justify-between px-4 py-3 border-b "
                 "border-[var(--cc-border-subtle)]")
@@ -288,6 +297,10 @@
    :close-btn tw-icon-btn
    :nav "flex-1 overflow-y-auto p-3"
    :list "flex flex-col gap-1 list-none m-0 p-0"
+   :item "flex items-center gap-1"
+   :toggle tw-drawer-toggle
+   :group (str "flex flex-col gap-1 list-none m-0 mt-1 p-0 pl-3 ml-3 "
+               "border-l border-[var(--cc-border-subtle)]")
    :link tw-sidebar-link
    :icon "shrink-0 inline-flex items-center"
    :label "truncate flex-1"

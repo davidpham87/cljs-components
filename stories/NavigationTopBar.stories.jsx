@@ -2,6 +2,7 @@ import React from "react";
 import {
   TopBarAndDrawerStory,
   TopBarModesStory,
+  TreeDrawerStory,
 } from "../target/storybook-cljs/stories.js";
 
 export default {
@@ -47,6 +48,25 @@ export const TopBarReframeAndParity = {
           "```clojure",
           "(rf/dispatch [::rf-nav/set-drawer-open :app-nav true {}])",
           "[nav-ui/top-bar {:rf/id :app-nav :nav/items items}]",
+          "```",
+        ].join("\n"),
+      },
+    },
+  },
+};
+
+export const TreeDrawerNavigation = {
+  render: (args) => <TreeDrawerStory {...args} />,
+  parameters: {
+    docs: {
+      description: {
+        story: [
+          "Recursive `:nav/children` tree navigation inside the drawer:",
+          "```clojure",
+          "[nav-ui/nav-drawer",
+          " {:state st :items tree-items",
+          "  :nav/default-expanded #{:docs :guides}",
+          "  :on-select #(reset! active %) :on-close close!}]",
           "```",
         ].join("\n"),
       },

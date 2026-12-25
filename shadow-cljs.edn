@@ -20,6 +20,8 @@
       TokenCategoriesStory cljs-components.storybook.foundation/TokenCategoriesStory
       CustomSkinStory     cljs-components.storybook.foundation/CustomSkinStory
       SlotOverrideStory   cljs-components.storybook.foundation/SlotOverrideStory
+      IconsCatalogStory   cljs-components.storybook.icons/IconsCatalogStory
+      TreeDrawerStory     cljs-components.storybook.icons/TreeDrawerStory
       TextInputStory      cljs-components.storybook.text-inputs/TextInputStory
       TextFieldStory      cljs-components.storybook.text-inputs/TextFieldStory
       TextareaStory       cljs-components.storybook.text-inputs/TextareaStory

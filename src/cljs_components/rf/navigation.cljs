@@ -43,6 +43,18 @@
      (assoc-in db (instance-path id) (nav/set-drawer-open st open?)))))
 
 (rf/reg-event-db
+ ::toggle-expanded
+ (fn [db [_ id item-id props]]
+   (let [st (ensure-state db id props)]
+     (assoc-in db (instance-path id) (nav/toggle-expanded st item-id)))))
+
+(rf/reg-event-db
+ ::set-expanded
+ (fn [db [_ id ids props]]
+   (let [st (ensure-state db id props)]
+     (assoc-in db (instance-path id) (nav/set-expanded st ids)))))
+
+(rf/reg-event-db
  ::dispose
  (fn [db [_ id]]
    (update-in db [:cljs-components/state :navigation] dissoc id)))
@@ -51,3 +63,8 @@
  ::state
  (fn [db [_ id]]
    (get-in db (instance-path id))))
+
+(rf/reg-sub
+ ::expanded
+ (fn [[_ id]] (rf/subscribe [::state id]))
+ (fn [st _] (nav/expanded-ids st)))

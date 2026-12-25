@@ -12,7 +12,7 @@
             [clojure.test.check.properties :as prop]))
 
 (def ^:private built-in-skins [:unstyled :semantic-css :tailwind-md3])
-(def ^:private foundation-components [:surface :swatch])
+(def ^:private foundation-components [:surface :swatch :icon])
 
 (def ^:private utility-components
   #{:icon-button :copy-button :spinner :skeleton :empty-state
@@ -39,7 +39,7 @@
    :nav-tabs #{:label :badge}
    :sidebar #{:icon}
    :top-bar #{:icon :label :badge}
-   :nav-drawer #{:icon :label :badge}
+   :nav-drawer #{:icon :label :badge :item :toggle :group}
    :split-view #{:handle}})
 
 (defn- registered-components
@@ -89,7 +89,7 @@
             comp-id foundation-components]
       (let [slots (style/resolve-slots {:skin skin} comp-id {})]
         (is (style/valid-slot-map? slots))
-        (is (contains? slots :root))))))
+        (is (or (contains? slots :root) (contains? slots comp-id)))))))
 
 (deftest unknown-skin-open-fallback-test
   (testing "unknown skins fall back openly to empty map plus overrides"
@@ -106,9 +106,9 @@
             (str "Missing components in " skin))))))
 
 (deftest three-skin-exact-parity-test
-  (testing "exact 1:1 73-component and slot-key parity across all 3 skins"
+  (testing "exact 1:1 74-component and slot-key parity across all 3 skins"
     (let [[u s t] (map registered-components built-in-skins)]
-      (is (= 73 (count t)) "expected 73 total components")
+      (is (= 74 (count t)) "expected 74 total components")
       (is (= t s) "semantic-css vs tailwind-md3 components")
       (is (= t u) "unstyled vs tailwind-md3 components"))
     (doseq [comp-id all-components]

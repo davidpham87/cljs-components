@@ -1,4 +1,10 @@
-/* Semantic CSS styles for controls controls, EDN inspector, and overlay. */
+/* Semantic CSS styles for controls, EDN inspector, overlay, and icons. */
+
+.cc-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
 
 .cc-controls {
   display: flex;

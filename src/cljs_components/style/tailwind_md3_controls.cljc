@@ -72,3 +72,7 @@
    :drawer-header "flex items-center justify-between gap-2"
    :title "text-sm font-bold text-[var(--cc-text-accent)]"
    :nav-group "flex items-center gap-1.5"})
+
+(defmethod style/resolve-skin [:tailwind-md3 :icon]
+  [_ _ _]
+  {:icon "inline-block shrink-0 align-middle"})

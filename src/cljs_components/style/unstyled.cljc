@@ -137,7 +137,8 @@
 (defmethod style/resolve-skin [:unstyled :nav-drawer]
   [_ _ _]
   {:dialog "" :panel "" :header "" :brand "" :close-btn ""
-   :nav "" :list "" :link "" :icon "" :label "" :badge "" :footer ""})
+   :nav "" :list "" :item "" :toggle "" :group ""
+   :link "" :icon "" :label "" :badge "" :footer ""})
 
 (defmethod style/resolve-skin [:unstyled :dialog]
   [_ _ _]
@@ -158,3 +159,7 @@
   [_ _ _]
   {:root "" :mini-bar "" :toolbar "" :btn "" :drawer ""
    :drawer-header "" :title "" :nav-group ""})
+
+(defmethod style/resolve-skin [:unstyled :icon]
+  [_ _ _]
+  {:icon ""})

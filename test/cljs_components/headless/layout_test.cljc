@@ -159,3 +159,57 @@
       (and (sv/valid-state? s1)
            (<= lo (:split/pct s1) hi)))))
 
+(def ^:private sample-nav-tree
+  [{:nav/id :home :nav/label "Home"}
+   {:nav/id :docs :nav/label "Docs"
+    :nav/children [{:nav/id :guides :nav/label "Guides"
+                    :nav/children [{:nav/id :start :nav/label "Quickstart"}]}
+                   {:nav/id :api :nav/label "API"}]}])
+
+(deftest nav-tree-expand-and-ancestors-test
+  (testing "toggle/set-expanded, has-children?, and ancestors-of"
+    (let [s0 (nav/init-state {:nav/id "nt" :nav/default-expanded #{:docs}})
+          s1 (nav/toggle-expanded s0 :guides)
+          s2 (nav/toggle-expanded s1 :docs)
+          s3 (nav/set-expanded s2 [:api])]
+      (is (false? (nav/has-children? (first sample-nav-tree))))
+      (is (true? (nav/has-children? (second sample-nav-tree))))
+      (is (= #{:docs} (nav/expanded-ids s0)))
+      (is (= #{:docs :guides} (nav/expanded-ids s1)))
+      (is (= #{:guides} (nav/expanded-ids s2)))
+      (is (= #{:api} (nav/expanded-ids s3)))
+      (is (= [:docs :guides] (nav/ancestors-of sample-nav-tree :start)))
+      (is (nil? (nav/ancestors-of sample-nav-tree :missing)))
+      (is (nav/valid-state? s3)))))
+
+(deftest nav-tree-flatten-and-expand-aria-test
+  (testing "flatten-nav-items honors expanded set; expand btn emits ARIA"
+    (let [f0 (nav/flatten-nav-items sample-nav-tree #{})
+          f1 (nav/flatten-nav-items sample-nav-tree #{:docs})
+          f2 (nav/flatten-nav-items sample-nav-tree #{:docs :guides})
+          closed-a (nav/build-expand-btn-attrs
+                    "nt" (second sample-nav-tree) false)
+          open-a (nav/build-expand-btn-attrs
+                  "nt" (second sample-nav-tree) true)]
+      (is (= [:home :docs] (mapv #(-> % :item :nav/id) f0)))
+      (is (= [:home :docs :guides :api] (mapv #(-> % :item :nav/id) f1)))
+      (is (= [0 0 1 2 1] (mapv :depth f2)))
+      (is (= "nt-group-docs" (:aria-controls closed-a)))
+      (is (false? (:aria-expanded closed-a)))
+      (is (= "Expand Docs" (:aria-label closed-a)))
+      (is (true? (:aria-expanded open-a)))
+      (is (= "Collapse Docs" (:aria-label open-a))))))
+
+(defspec nav-toggle-expanded-involution-prop 50
+  (prop/for-all [init-exp (gen/set (gen/elements [:a :b :c]))
+                 target (gen/elements [:a :b :c :d])]
+    (let [s0 (nav/init-state {:nav/id "inv" :nav/expanded init-exp})
+          s1 (nav/toggle-expanded s0 target)
+          s2 (nav/toggle-expanded s1 target)]
+      (and (nav/valid-state? s1)
+           (nav/valid-state? s2)
+           (not= (contains? (nav/expanded-ids s0) target)
+                 (contains? (nav/expanded-ids s1) target))
+           (= (nav/expanded-ids s0) (nav/expanded-ids s2))))))
+
+

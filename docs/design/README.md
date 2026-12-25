@@ -37,7 +37,8 @@ state management, and visual styling.
 | Gate 0 | Standalone `:tailwind-md3`, `roving`, `util.dom`, gems | Complete |
 | Wave 5 | P0 forms, pagination, upload, overlays, `combobox` | Complete |
 | Wave 6 | P1 inputs, `command`, `date-picker`, `tree`, `sheet` | Complete |
-| Wave 7 | P2 data, content, UX, resizable `split-view` (73) | Complete |
+| Wave 7 | P2 data, content, UX, resizable `split-view` | Complete |
+| Icons & Nav | `ui.icons` (33), recursive drawer tree nav (74) | Complete |
 
 ## Core Principle
 

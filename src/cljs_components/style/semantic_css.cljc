@@ -244,8 +244,10 @@
   {:dialog "cc-drawer" :panel "cc-drawer-panel"
    :header "cc-drawer-header" :brand "cc-topbar-brand"
    :close-btn "cc-icon-btn" :nav "cc-drawer-nav"
-   :list "cc-sidebar-list" :link "cc-sidebar-item"
-   :icon "cc-nav-icon" :label "cc-nav-label" :badge "cc-nav-badge"
+   :list "cc-sidebar-list" :item "cc-drawer-item"
+   :toggle "cc-drawer-toggle" :group "cc-drawer-group"
+   :link "cc-sidebar-item" :icon "cc-nav-icon"
+   :label "cc-nav-label" :badge "cc-nav-badge"
    :footer "cc-drawer-footer"})
 
 (defmethod style/resolve-skin [:semantic-css :dialog]
@@ -274,3 +276,7 @@
    :toolbar "cc-overlay-toolbar" :btn "cc-overlay-btn"
    :drawer "cc-overlay-drawer" :drawer-header "cc-overlay-drawer-header"
    :title "cc-overlay-title" :nav-group "cc-choice-group"})
+
+(defmethod style/resolve-skin [:semantic-css :icon]
+  [_ _ _]
+  {:icon "cc-icon"})
