@@ -39,6 +39,7 @@ state management, and visual styling.
 | Wave 6 | P1 inputs, `command`, `date-picker`, `tree`, `sheet` | Complete |
 | Wave 7 | P2 data, content, UX, resizable `split-view` | Complete |
 | Icons & Nav | `ui.icons` (33), recursive drawer tree nav (74) | Complete |
+| Easy API | `headless.choices`, `rf.state`, `easy` (24) | Complete |
 
 ## Core Principle
 

@@ -160,6 +160,14 @@ one pure `.cljc` state machine guaranteeing:
   - `nav-drawer` / `top-bar` recursive `:nav/children` support with
     `:nav/default-expanded`, `:expanded`, `:on-toggle-expanded`, and
     `rf.navigation/::{toggle-expanded,set-expanded,expanded}`.
+- **Unified Easy API**:
+  - `headless.choices` (open Malli `Choice`, `normalize-choices`,
+    `find-choice`, `choice-path`, `flatten-choices`, open `defmulti`
+    `adapt-choice` & `extract-value`, `lookup-{state,value,expanded,values}`).
+  - `rf.state` (unified key-based Re-frame queries: `::state`, `::value`,
+    `::expanded`, `::values` with optional slice disambiguation).
+  - `cljs-components.easy` (18 choice-driven wrappers sharing `:id` +
+    `:choices` with `{:id :label :icon :children ...}`, plus 6 value inputs).
 
 ## 5. Verification Checklist
 

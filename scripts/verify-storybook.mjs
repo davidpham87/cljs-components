@@ -84,6 +84,7 @@ async function run() {
       { id: "foundation-theme-skins--all-palettes-grid", sel: "article", min: 12 },
       { id: "foundation-theme-skins--custom-skin-registration", sel: '[data-slot="root"]', min: 1 },
       { id: "foundation-icons--icons-catalog", sel: 'svg[data-slot="icon"]', min: 30 },
+      { id: "foundation-easy-api--unified-choices-and-state", sel: "select", min: 1 },
       { id: "actions-buttons--buttons-and-badges", sel: "button", min: 4 },
       { id: "actions-buttons--actions-skin-parity", sel: "button", min: 3 },
       { id: "inputs-text-inputs--skin-parity-comparison", sel: '[data-slot="root"]', min: 3 },

@@ -22,6 +22,7 @@
       SlotOverrideStory   cljs-components.storybook.foundation/SlotOverrideStory
       IconsCatalogStory   cljs-components.storybook.icons/IconsCatalogStory
       TreeDrawerStory     cljs-components.storybook.icons/TreeDrawerStory
+      EasyApiStory        cljs-components.storybook.easy/EasyApiStory
       TextInputStory      cljs-components.storybook.text-inputs/TextInputStory
       TextFieldStory      cljs-components.storybook.text-inputs/TextFieldStory
       TextareaStory       cljs-components.storybook.text-inputs/TextareaStory
