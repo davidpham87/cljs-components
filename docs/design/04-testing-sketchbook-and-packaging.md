@@ -87,7 +87,10 @@ Unused backend template deps (`http-kit`, `org.babashka/json`,
   :test
   {:extra-paths ["test"]
    :extra-deps  {org.clojure/test.check {:mvn/version "1.1.1"}
-                 day8.re-frame/test     {:mvn/version "0.1.5"}
+                 day8.re-frame/test     {:mvn/version "0.1.5"
+                                         :exclusions [org.clojure/clojurescript
+                                                      reagent/reagent
+                                                      re-frame/re-frame]}
                  io.github.cognitect-labs/test-runner
                  {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
    :exec-fn     cognitect.test-runner.api/test}

@@ -16,7 +16,7 @@
   []
   (->> (files-with-ext "src/cljs_components/style" "cljc")
        (filter #(str/includes? % "semantic_css"))
-       (mapcat #(re-seq #"(?<!--)\bcc-[a-z0-9-]+" (slurp %)))
+       (mapcat #(re-seq #"(?<![a-zA-Z0-9_-])cc-[a-z0-9-]+" (slurp %)))
        set))
 
 (defn- strip-css-comments

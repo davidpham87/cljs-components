@@ -27,9 +27,9 @@ Every component MUST respect the 4-layer unidirectional design:
 
 Stateful components work in **Controlled Mode** (`:value` / `:on-change`)
 and **Re-frame Mode** (`:rf/id`). Optional custom `:rf/sub` (raw value or
-state map) is implemented on `text-input`; `:rf/event` is also accepted on
-`text-input`, `form`, `file-upload`, `popover`, `combobox`, and
-`inline-edit`. (`rf.select` is wired via `ui.form`.)
+state map) is implemented on `text-input`; `:rf/event` is wired directly
+on `text-input`, `form`, `file-upload`, `popover`, `combobox`, and
+`inline-edit` (and forwarded by `rf/*` slices). (`rf.select` -> `ui.form`.)
 
 ## 2. Hard Engineering Constraints
 
