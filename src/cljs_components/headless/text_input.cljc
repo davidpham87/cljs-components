@@ -204,6 +204,7 @@
              :input/committed-value ext-val
              :input/last-external ext-val
              :input/dirty? false
+             :input/debounce-pending? false
              :input/parse-error nil)))
 
 (defn reconcile-external

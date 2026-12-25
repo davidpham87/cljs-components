@@ -25,6 +25,8 @@
     (js/clearTimeout h)
     (reset! timer-atom nil)))
 
+(declare apply-local!)
+
 (defn- schedule-local-debounce!
   [timer-atom state-atom props ms val]
   (cancel-local-timer! timer-atom)
@@ -32,11 +34,9 @@
           (js/setTimeout
            (fn []
              (reset! timer-atom nil)
-             (let [{:keys [state effects]}
-                   (ti/commit-debounced @state-atom val)]
-               (reset! state-atom state)
-               (doseq [fx effects]
-                 (run-local-effect! timer-atom state-atom props nil fx))))
+             (let [res (ti/commit-debounced @state-atom val)]
+               (when (seq (:effects res))
+                 (apply-local! state-atom timer-atom props nil res))))
            ms)))
 
 (defn- run-local-effect!

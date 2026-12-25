@@ -149,8 +149,10 @@
  ::commit-debounced
  (fn [{:keys [db]} [_ id value on-commit rf-event]]
    (if-let [st (get-in db (instance-path id))]
-     (let [props {:on-commit on-commit :rf/event rf-event}]
-       (effects->rf-map db id props (ti/commit-debounced st value)))
+     (let [res (ti/commit-debounced st value)]
+       (if (seq (:effects res))
+         (effects->rf-map db id {:on-commit on-commit :rf/event rf-event} res)
+         {}))
      {})))
 
 (rf/reg-event-fx

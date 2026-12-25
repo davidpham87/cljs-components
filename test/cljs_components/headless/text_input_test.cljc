@@ -204,4 +204,16 @@
       (is (empty? (:effects stale)))
       (is (true? (get-in stale [:state :input/debounce-pending?])))
       (is (empty? (:effects composing)))
-      (is (empty? (:effects after-clr))))))
+      (is (empty? (:effects after-clr)))))
+  (testing "nil :number commit, on-blur flush, and external sync clear pending"
+    (let [np {:input/id "n" :input/type :number :input/value 5
+              :input/debounce-ms 100}
+          n0 (ti/init-state np)
+          n1 (:state (ti/on-change n0 "" np))
+          n-ok (ti/commit-debounced n1 nil)
+          blurred (:state (ti/on-blur n1 np))
+          ext (ti/reconcile-external n1 nil np)]
+      (is (= [[:fx/emit-commit nil]] (:effects n-ok)))
+      (is (empty? (:effects (ti/commit-debounced blurred nil))))
+      (is (false? (:input/debounce-pending? ext)))
+      (is (empty? (:effects (ti/commit-debounced ext nil)))))))
