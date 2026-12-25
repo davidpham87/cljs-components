@@ -119,6 +119,13 @@
     (flush-ui! #(.click (aget (.querySelectorAll el "[data-slot='item']") 1)))
     (is (= :right @tg-val))))
 
+(defn- set-input-val! [^js el value]
+  (let [proto (.-prototype js/HTMLInputElement)
+        setter (.-set (js/Object.getOwnPropertyDescriptor proto "value"))]
+    (flush-ui! #(do (.call setter el value)
+                    (.dispatchEvent el (js/Event. "input"
+                                                  #js {:bubbles true}))))))
+
 (deftest inline-edit-cancel-and-commit-test
   (let [{:keys [el root]} (ensure-mount!)
         committed (atom "Title")]
@@ -131,9 +138,7 @@
     (is (= "Title" @committed))
     (flush-ui! #(.click (.querySelector el "[data-slot='trigger']")))
     (let [inp (.querySelector el "input")]
-      (flush-ui! #(do (set! (.-value inp) "Updated")
-                      (.dispatchEvent inp (js/Event. "input"
-                                                     #js {:bubbles true}))))
+      (set-input-val! inp "Updated")
       (key-down! inp "Enter")
       (is (= "Updated" @committed)))))
 

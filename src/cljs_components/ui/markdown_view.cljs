@@ -4,21 +4,25 @@
             [cljs-components.style.core :as style]
             [cljs-components.ui.code-view :as code-view]))
 
+(defn- with-key
+  [idx el]
+  (if (vector? el) (with-meta el {:key idx}) el))
+
 (defn- render-inline-node
   [slots idx node]
   (if (string? node)
     node
-    ^{:key idx}
-    (case (:type node)
-      :code [:code (style/slot-attrs slots :code-inline) (:text node)]
-      :strong [:strong (:text node)]
-      :em [:em (:text node)]
-      :link (if-let [href (:href node)]
-              [:a (style/slot-attrs slots :link nil
-                                    {:href href :rel "noopener noreferrer"})
-               (:label node)]
-              [:span (:label node)])
-      (str node))))
+    (with-key idx
+      (case (:type node)
+        :code [:code (style/slot-attrs slots :code-inline) (:text node)]
+        :strong [:strong (:text node)]
+        :em [:em (:text node)]
+        :link (if-let [href (:href node)]
+                [:a (style/slot-attrs slots :link nil
+                                      {:href href :rel "noopener noreferrer"})
+                 (:label node)]
+                [:span (:label node)])
+        (str node)))))
 
 (defn- render-inlines
   [slots nodes]
@@ -80,22 +84,22 @@
 
 (defn- render-block
   [slots props idx {:keys [type] :as node}]
-  ^{:key idx}
-  (case type
-    :heading [(heading-tag (:level node))
-              (style/slot-attrs slots :heading
-                                {:data-level (str (:level node))})
-              (render-inlines slots (:children node))]
-    :paragraph [:p (style/slot-attrs slots :paragraph)
+  (with-key idx
+    (case type
+      :heading [(heading-tag (:level node))
+                (style/slot-attrs slots :heading
+                                  {:data-level (str (:level node))})
                 (render-inlines slots (:children node))]
-    :code-block (render-code-block slots props node)
-    :blockquote [:blockquote (style/slot-attrs slots :blockquote)
-                 (render-inlines slots (:children node))]
-    :ul (render-list slots :ul "unordered" (:items node))
-    :ol (render-list slots :ol "ordered" (:items node))
-    :hr [:hr (style/slot-attrs slots :hr)]
-    :table (render-table slots node)
-    nil))
+      :paragraph [:p (style/slot-attrs slots :paragraph)
+                  (render-inlines slots (:children node))]
+      :code-block (render-code-block slots props node)
+      :blockquote [:blockquote (style/slot-attrs slots :blockquote)
+                   (render-inlines slots (:children node))]
+      :ul (render-list slots :ul "unordered" (:items node))
+      :ol (render-list slots :ol "ordered" (:items node))
+      :hr [:hr (style/slot-attrs slots :hr)]
+      :table (render-table slots node)
+      nil)))
 
 (defn markdown-view
   "Renders Markdown safely to Hiccup with zero dangerouslySetInnerHTML."
