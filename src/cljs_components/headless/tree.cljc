@@ -53,11 +53,12 @@
   (let [sz (count nodes)]
     (reduce-kv
      (fn [out idx node]
-       (let [{:keys [expanded?] nid :node/id children :node/children
+       (let [{:keys [expanded?] nid :node/id
               :as row} (make-row node level parent-id idx sz expanded-set)
              out' (conj out row)]
          (if expanded?
-           (flatten-level children expanded-set (inc level) nid out')
+           (flatten-level (:node/children node) expanded-set
+                          (inc level) nid out')
            out')))
      acc
      (vec (or nodes [])))))

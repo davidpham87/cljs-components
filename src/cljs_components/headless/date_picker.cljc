@@ -275,7 +275,7 @@
 
 (defn on-grid-key-down
   "Pure keyboard handler for calendar grid navigation and selection."
-  [state key-evt {:date-picker/keys [inline?]}]
+  [state key-evt {:date-picker/keys [inline?] :as props}]
   (let [k (if (string? key-evt) key-evt (:key key-evt))
         sh? (and (map? key-evt) (boolean (:shift? key-evt)))
         cur (grid-cur-date state)

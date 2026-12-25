@@ -104,7 +104,7 @@
 
 (defn- render-palette-view
   [st items {:keys [on-toggle] :as handlers}
-   {:command/keys [hotkey?]} props]
+   {:command/keys [hotkey?] :as props}]
   (r/with-let [input-ref (atom nil)
                pressed-out (atom false)
                hotkey-fn (atom nil)]
@@ -130,7 +130,7 @@
                        [::rf-cmd/key-down rf-id k items props]))))})
 
 (defn- local-handlers
-  [st-atom items {:keys [on-select on-open-change] :as props}]
+  [st-atom items {:keys [on-select on-open-change]}]
   {:on-toggle #(swap! st-atom cmd/toggle-palette items)
    :on-close #(do (swap! st-atom cmd/close-palette)
                   (when on-open-change (on-open-change false)))
@@ -146,7 +146,8 @@
                     (reset! st-atom state)
                     (when (and item on-select)
                       (let [{:item/keys [id]} item]
-                        (on-select id item))))})
+                        (on-select id item)))))})
+
 (defn- command-reframe
   [rf-id items {:command/keys [open?] :as props}]
   (r/with-let [_ (rf/dispatch-sync [::rf-cmd/init rf-id props])]

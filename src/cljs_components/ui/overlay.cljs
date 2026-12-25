@@ -36,7 +36,8 @@
 
 (defn- toolbar-view
   [slots {:overlay/keys [stage-mode paused?] :as state}
-   set-mode! toggle-ctrl! toggle-pause! {:overlay/keys [aria-label]}]
+   set-mode! toggle-ctrl! toggle-pause!
+   {:overlay/keys [aria-label] :as props}]
   (let [next-mode (if (= stage-mode :fullscreen) :theater :fullscreen)
         lbl (or aria-label "Stage controls")]
     [:div (merge (style/slot-attrs slots :toolbar nil
